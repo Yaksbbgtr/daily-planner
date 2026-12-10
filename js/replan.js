@@ -59,13 +59,19 @@ export function proposals(today = D.iso(), now = new Date()) {
 }
 
 export function open() {
-  const today = D.iso(), rows = proposals(today);
+  review('Replan', proposals(D.iso()), 'Fits your flexible work into free time. Appointments and deadlines stay put. Untick anything you don\'t want.', 'Nothing to replan: everything for today already has a time, or there is nothing pressing.');
+}
+
+// Shows proposals to tick; Apply does the ticked ones as one change that Undo takes back. extra: HTML above the list
+// (with setup(form, redraw) to wire it).
+export function review(title, rows, intro, none, { extra = '', setup = null } = {}) {
   const focusCal = (sync.appleInfo()?.cals || []).find((c) => c.focus)?.id;
-  const body = rows.length
-    ? `<p class="hint">Fits your flexible work into free time. Appointments and deadlines stay put. Untick anything you don't want.</p><ul class="rows card replan">${rows.map((r, i) => `<li><label class="check ${r.kind === 'warn' ? 'warnrow' : ''}">${r.kind === 'warn' ? '<span class="warnmark" aria-hidden="true">!</span>' : `<input type="checkbox" data-i="${i}" ${r.on ? 'checked' : ''}>`} <span dir="auto">${esc(r.text)}</span></label></li>`).join('')}</ul>`
-    : '<p class="hint">Nothing to replan: everything for today already has a time, or there is nothing pressing.</p>';
-  sheet('Replan', body, {
-    save: rows.some((r) => r.kind !== 'warn') ? 'Apply' : 'Done',
+  const list = (rs) => (rs.length
+    ? `<ul class="rows card replan">${rs.map((r, i) => `<li><label class="check ${r.kind === 'warn' ? 'warnrow' : ''}">${r.kind === 'warn' ? '<span class="warnmark" aria-hidden="true">!</span>' : `<input type="checkbox" data-i="${i}" ${r.on ? 'checked' : ''}>`} <span dir="auto">${esc(r.text)}</span></label></li>`).join('')}</ul>`
+    : `<p class="hint">${esc(none)}</p>`);
+  sheet(title, `<p class="hint">${esc(intro)}</p>${extra}<div data-rows>${list(rows)}</div>`, {
+    save: 'Apply',
+    setup: (f) => setup?.(f, (rs) => { rows = rs; f.querySelector('[data-rows]').innerHTML = list(rs); }),
     on: { save: (f) => {
       const picked = [...f.querySelectorAll('[data-i]:checked')].map((x) => rows[+x.dataset.i]);
       if (!picked.length) return;
@@ -81,7 +87,7 @@ export function open() {
           }
         }
       });
-      toast(`Replanned ${picked.length} thing${picked.length === 1 ? '' : 's'}`, undo);
+      toast(`${title === 'Replan' ? 'Replanned' : 'Planned'} ${picked.length} thing${picked.length === 1 ? '' : 's'}`, undo);
     } },
   });
 }

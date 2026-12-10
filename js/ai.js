@@ -54,6 +54,16 @@ export async function steps(t) {
   return { steps: list, minutes: m };
 }
 
+// A project broken into tasks by Claude: [{ title, minutes }], checked. Only the project's title, notes, deadline
+// and the titles of its tasks are sent.
+export async function projectTasks(p, have = []) {
+  const out = await call({ mode: 'project', project: { title: p.title, notes: String(p.notes || '').slice(0, 2000), deadline: p.due || null, have: have.slice(0, 60) } });
+  return (Array.isArray(out.tasks) ? out.tasks : []).map((x) => ({
+    title: String(x?.title || '').trim().slice(0, 200),
+    minutes: Number.isInteger(x?.minutes) ? Math.max(5, Math.min(480, x.minutes)) : 30,
+  })).filter((x) => x.title).slice(0, 20);
+}
+
 // A conversation with Claude about the whole planner. Returns { reply, actions } (actions are only proposed).
 export async function assist(text, { history = [], focus = null } = {}) {
   const out = await call({ mode: 'assist', text, history, context: context(focus) });

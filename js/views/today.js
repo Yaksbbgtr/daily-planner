@@ -13,6 +13,7 @@ import * as S from '../schedule.js';
 import * as sync from '../sync.js';
 import { dayTime } from '../daytime.js';
 import { ago } from './settings.js';
+import * as mail from '../mailreview.js';
 
 export const st = { day: null };
 // Apple data that may be out of date says so, instead of looking current.
@@ -206,6 +207,7 @@ export function render(sub) {
     ${glance(day, today, P)}
     ${staleNote()}
     ${day === today && !store.get('plan:' + today) ? `<button class="ritual" data-act="planDay"><span class="bubble">${glyph('sun')}</span><span><b>Plan your day</b><span class="meta">About 2 minutes: pick what today is for</span></span></button>` : ''}
+    ${day === today ? rituals(today) : ''}
     ${tefillin(day, today)}
     ${focusCard(day, today, P, top)}
     <div class="cols"><div>${timeline(day, today, P, new Set(top.map((t) => t.id)))}</div><div class="folds">
@@ -214,4 +216,13 @@ export function render(sub) {
       ${fold('f-habits', 'Habits', habitsMeta(day), habits(day, today))}
       ${fold('f-journal', 'Journal', store.get('j:' + day)?.body ? 'written' : '', `<div class="pad"><div class="foldtools"><button class="plain" data-act="go" data-to="#/notes/journal">Past days</button></div><textarea id="journal" class="paper" data-save="journal" data-day="${day}" dir="auto" aria-label="Journal for ${esc(D.friendly(day, today))}" placeholder="${day === today ? 'How was today?' : 'Notes for this day'}">${esc(store.get('j:' + day)?.body)}</textarea></div>`)}
     </div></div></div>`;
+}
+
+// Evening review (from 6 PM, or when the working day is over) and email waiting for review.
+function rituals(today) {
+  const h = new Date().getHours(), end = S.mins(S.workOf(store.settings()).dayEnd);
+  const evening = !store.get('wrap:' + today) && (h >= 18 || h * 60 >= end - 120);
+  const n = mail.count();
+  return (evening ? `<button class="ritual" data-act="wrapDay"><span class="bubble">${glyph('moon')}</span><span><b>Review your day</b><span class="meta">What got done, what is left, and a look at tomorrow</span></span></button>` : '')
+    + (n ? `<button class="ritual" data-act="mailReview"><span class="bubble">${glyph('mail')}</span><span><b>${n} from email to review</b><span class="meta">Keep what is a task, with its deadline</span></span></button>` : '');
 }

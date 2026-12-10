@@ -289,6 +289,9 @@ const ACT = {
   replan: () => replan.open(),
   startFocus: (el) => focus.start(el.dataset.id),
   wrapDay: () => rituals.wrapDay(),
+  projBreak: (el) => import('./projectplan.js').then((m) => m.breakdown(el.dataset.id)),
+  projPlan: (el) => import('./projectplan.js').then((m) => m.schedule(el.dataset.id)),
+  mailReview: () => import('./mailreview.js').then((m) => m.open()),
   rollOver: () => rituals.rollOver(),
   pickDay: (el) => { calendar.select(el.dataset.day); render(); $('.cell.sel')?.focus({ preventScroll: true }); },
   calMove: (el) => {

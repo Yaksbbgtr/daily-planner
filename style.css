@@ -803,3 +803,8 @@ details.fold > .card > header h2 { display: none; }
 #focus [hidden] { display: none !important; }
 .links.col { display: grid; gap: 6px; padding: 0; margin: 8px 0; list-style: none; }
 .links.col li { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.mailreview .mailrow { display: grid; gap: 6px; padding: 12px 14px; }
+.mailreview .mtop { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.mailreview .mtop b { overflow-wrap: anywhere; }
+.mailreview .check .hint { display: block; margin-top: 2px; }
+.projtools { margin: 0 0 12px; }

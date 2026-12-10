@@ -9,6 +9,7 @@ import { glyph } from '../emoji.js';
 import { ready as aiReady } from '../ai.js';
 import * as M from '../model.js';
 import { switcher } from './plan.js';
+import * as mail from '../mailreview.js';
 
 export const st = { tag: null };
 const head = (tab, extra = '') => `${switcher(tab)}<header class="bar"><h1>${tab === 'projects' ? 'Projects' : 'Tasks'}</h1><div class="tools">${aiReady() ? '<button class="plain" data-act="askClaude">✨ Ask</button>' : ''}${extra}</div></header>`;
@@ -46,16 +47,18 @@ export function render(sub, pid) {
   // Grouped by when you will work on it, or else by its deadline (model.js).
   const when = (t) => (t.date && t.date >= today ? t.date : M.dueOf(t));
   const rest = open.filter((t) => !M.isLate(t, today) && !M.isLeftover(t, today));
+  const mailCount = st.tag && st.tag !== 'email' ? 0 : mail.count();
   const groups = [
     ['Overdue', open.filter((t) => M.isLate(t, today)), 'late'],
     ['Left from before', open.filter((t) => M.isLeftover(t, today))],
     ['Today', rest.filter((t) => when(t) === today)],
     ['Next 7 days', rest.filter((t) => when(t) > today && when(t) <= week)],
     ['Later', rest.filter((t) => when(t) > week)],
-    ['Inbox', rest.filter((t) => !when(t) && !t.proj)],
+    ['Inbox', rest.filter((t) => !when(t) && !t.proj && !mail.waiting(t))],
   ].filter(([, l]) => l.length);
   return `${head('tasks')}
     <div class="narrow"><form class="inline" data-submit="addTask"><input id="newtask" name="t" autocomplete="off" enterkeyhint="done" placeholder="Call bank tomorrow #home" aria-label="Add a task"><button class="primary">Add</button></form>
+    ${mailCount ? `<button class="ritual" data-act="mailReview"><span class="bubble">${glyph('mail')}</span><span><b>${mailCount} from email to review</b><span class="meta">Keep what is a task, with its deadline</span></span></button>` : ''}
     ${tags.length ? `<div class="chips tags"><button class="chip" data-act="tag" data-tag="" aria-pressed="${!st.tag}">All</button>${tags.map((t) => `<button class="chip" data-act="tag" data-tag="${esc(t)}" aria-pressed="${st.tag === t}">#${esc(t)}</button>`).join('')}</div>` : ''}
     ${groups.length ? groups.map(([n, l, c]) => `<section class="card"><header><h2 class="${c || ''}">${n}</h2><span class="hint">${l.length}</span></header><ul class="rows">${l.map((t) => taskRow(t, { showDate: n !== 'Today' })).join('')}</ul></section>`).join('') : `<p class="empty big">Nothing to do. Add a task above.${store.all('project').length ? ' Undated project tasks are under Projects.' : ''}</p>`}
     ${done.length ? `<section class="card"><details id="alldone"><summary>${done.length} done</summary><ul class="rows">${done.slice(0, 100).map((t) => taskRow(t)).join('')}</ul><button class="plain" data-act="clearDone">Delete all done tasks</button></details></section>` : ''}</div>`;
@@ -78,6 +81,7 @@ function projectPage(pid) {
   const ts = tasksOf(pid), open = ts.filter((t) => !t.done).sort(taskSort), done = ts.filter((t) => t.done).sort((a, b) => b.done - a.done);
   const row = (t) => taskRow(t, { subs: true, noProj: true });
   return `<header class="bar"><div class="crumb"><a class="roundbtn" href="#/tasks/projects" aria-label="All projects">${icon('left')}</a><span class="bubble big" style="--c:${color(p.color)}" aria-hidden="true">${emojiOf({ ...p, k: 'project' })}</span><div><h1 dir="auto">${esc(p.title)}</h1><p class="hint">${ts.length ? `${done.length} of ${ts.length} done` : 'No tasks yet'}${p.due ? ` · due ${esc(D.friendly(p.due))}` : ''}</p></div></div><div class="tools">${aiReady() ? `<button class="plain" data-act="askClaude" data-id="${esc(pid)}">✨ Ask</button>` : ''}<button class="plain" data-act="editProject" data-id="${esc(pid)}">Edit</button></div></header>
+    ${p.done ? '' : `<div class="foldtools projtools">${aiReady() ? `<button class="plain" data-act="projBreak" data-id="${esc(pid)}">✨ Break into tasks</button>` : ''}${open.some((t) => !t.date || t.date < D.iso()) ? `<button class="plain" data-act="projPlan" data-id="${esc(pid)}">Plan it over the days${p.due ? ' before the deadline' : ''}</button>` : ''}</div>`}
     <div class="narrow">${ts.length ? `<div class="pbar" style="--c:${color(p.color)}"><i style="width:${Math.round((100 * done.length) / ts.length)}%"></i></div>` : ''}
     ${p.notes ? `<p class="pnotes" dir="auto">${esc(p.notes)}</p>` : ''}
     <form class="inline" data-submit="addTask" data-proj="${esc(pid)}"><input id="newtask" name="t" autocomplete="off" enterkeyhint="done" placeholder="Add a task to this project" aria-label="Add a task"><button class="primary">Add</button></form>

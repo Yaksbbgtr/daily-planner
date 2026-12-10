@@ -373,6 +373,26 @@ const srv = http.createServer((q, r) => {
   assert.equal(await phone.evaluate(() => document.querySelector('#sheet [name=dur]').value), '15', 'about 20 minutes rounds to 15');
   await phone.tap('#sheet [data-close]');
   await phone.waitForFunction(() => !document.querySelector('#sheet').open);
+  // a project: Claude breaks it into tasks (only what is ticked is added, in order), then it is spread over days
+  await phone.evaluate(() => import('./js/store.js').then((s) => s.change(() => s.put({ id: 'pj', k: 'project', title: 'Move apartments', made: 1, due: '2026-12-04', notes: '' }))));
+  await phone.evaluate(() => { window.__fn.ai = (b) => { window.__asked = b; return { tasks: [{ title: 'Book movers', minutes: 30 }, { title: 'Pack the kitchen', minutes: 120 }, { title: 'Change address', minutes: 20 }] }; }; location.hash = '#/tasks/projects/pj'; });
+  await phone.waitForSelector('[data-act=projBreak]'); await phone.tap('[data-act=projBreak]');
+  await phone.waitForSelector('#sheet[open] [data-i]');
+  assert.deepEqual(await phone.evaluate(() => [window.__asked.mode, window.__asked.project.title, window.__asked.project.deadline]), ['project', 'Move apartments', '2026-12-04']);
+  await phone.evaluate(() => { document.querySelector('#sheet [data-i="2"]').checked = false; });
+  await phone.tap('#sheet .primary');
+  const ptasks = await phone.evaluate(() => import('./js/store.js').then((s) => s.all('task').filter((t) => t.proj === 'pj').sort((a, b) => a.made - b.made).map((t) => [t.title, t.dur])));
+  assert.deepEqual(ptasks, [['Book movers', 30], ['Pack the kitchen', 120]]);
+  await phone.waitForFunction(() => !document.querySelector('#sheet').open);
+  await phone.tap('[data-act=projPlan]'); await phone.waitForSelector('#sheet[open] [data-cap]');
+  const prow = await phone.evaluate(() => [...document.querySelectorAll('#sheet .replan li')].map((l) => l.textContent.trim()));
+  assert.ok(prow.length === 2 && /^Book movers/.test(prow[0]) && /^Pack the kitchen/.test(prow[1]), prow.join(' | '));
+  await phone.tap('#sheet [data-cap="60"]');
+  assert.match(await phone.textContent('#sheet .replan'), /Pack the kitchen: no room/, 'two hours does not fit in an hour a day');
+  await phone.tap('#sheet [data-cap="0"]');
+  await phone.tap('#sheet .primary');
+  assert.ok(await phone.evaluate(() => import('./js/store.js').then((s) => s.all('task').filter((t) => t.proj === 'pj').every((t) => t.date && t.time && t.date <= '2026-12-04'))));
+  await phone.evaluate(() => { location.hash = '#/today'; });
   // a sheet that opens with the keyboard starts at its top and does not slide (iPhone would scroll it away)
   await phone.evaluate(() => import('./js/editors.js').then((m) => m.editTask({ id: 'nt', k: 'task', title: '' }, { isNew: true })));
   await phone.waitForSelector('#sheet[open]'); await phone.waitForTimeout(50);
@@ -496,8 +516,35 @@ const srv = http.createServer((q, r) => {
   assert.deepEqual([later.date, later.due], [null, '2026-11-20'], 'Later keeps the deadline');
   await mac.evaluate(() => import('./js/store.js').then((s) => s.change(() => { s.remove('late1'); s.remove('late2'); })));
   await mac.evaluate(() => import('./js/rituals.js').then((m) => m.wrapDay())); await mac.waitForSelector('#sheet[open]');
+  assert.match(await mac.textContent('#sheet'), /TomorrowTomorrow is a day of rest/, 'the review looks at tomorrow (Shabbos)');
   await mac.screenshot({ path: shots + '/wrap.png' });
   await mac.click('#sheet .primary');
+  // email waiting for review: one per thread, a deadline found in it, Keep sets it, Not a task removes it
+  await mac.evaluate(() => import('./js/store.js').then((s) => s.change(() => {
+    const at = new Date('2026-11-27T08:00').getTime(), base = { k: 'task', mail: 'https://mail.google.com/x', tags: ['email'], date: null, done: null };
+    s.put({ ...base, id: 'mail:a', made: at, u: at, title: 'Permission slip', notes: 'From School <s@school.org>\nTo me\n\nPlease sign and return it by Tuesday.' });
+    s.put({ ...base, id: 'mail:b', made: at + 60000, u: at, title: 'Re: Permission slip', notes: 'From School <s@school.org>\nTo me\n\nReminder!' });
+    s.put({ ...base, id: 'mail:c', made: at, u: at, title: 'Action required: update', notes: 'From Spam <x@y.com>\nTo me\n\nClick here.' });
+  })));
+  await mac.evaluate(() => { location.hash = '#/tasks'; });
+  await mac.waitForSelector('.ritual[data-act=mailReview]');
+  assert.match(await mac.textContent('.ritual[data-act=mailReview]'), /^\s*2 from email/);
+  await mac.click('.ritual[data-act=mailReview]'); await mac.waitForSelector('#sheet[open] .mailrow');
+  assert.match(await mac.textContent('#sheet .mailrow:first-child'), /2 in thread.*Deadline Tuesday “Please sign/s);
+  await mac.screenshot({ path: shots + '/mailreview.png' });
+  await mac.click('#sheet .mailrow:nth-child(1) [data-v=keep]'); await mac.click('#sheet .mailrow:nth-child(2) [data-v=drop]');
+  await mac.click('#sheet .primary');
+  const mails = await mac.evaluate(() => import('./js/store.js').then((s) => ['mail:a', 'mail:b', 'mail:c'].map((id) => s.get(id) && [s.get(id).reviewed, s.get(id).due])));
+  assert.deepEqual(mails, [null, [true, '2026-12-01'], null]);
+  assert.equal(await mac.locator('.ritual[data-act=mailReview]').count(), 0);
+  await mac.evaluate(() => import('./js/store.js').then((s) => s.change(() => s.remove('mail:b'))));
+  // speed: a big planner still draws Today and Tasks quickly
+  const ms = await mac.evaluate(() => import('./js/store.js').then((s) => {
+    s.change(() => { for (let i = 0; i < 3000; i++) s.put({ id: 'bulk' + i, k: 'task', title: 'Bulk ' + i, made: i, date: i % 3 ? '2026-1' + (1 + (i % 2)) + '-' + String(1 + (i % 28)).padStart(2, '0') : null, done: i % 2 ? 1700000000000 : null }); }, { quiet: true });
+    const t0 = performance.now(); location.hash = '#/today'; return new Promise((r) => setTimeout(() => { const t1 = performance.now(); location.hash = '#/tasks'; setTimeout(() => r([t1 - t0, performance.now() - t1]), 0); }, 0));
+  }));
+  console.log('render ms with 3000 more tasks:', ms.map((x) => Math.round(x)).join(', '));
+  await mac.evaluate(() => import('./js/store.js').then((s) => s.change(() => { for (let i = 0; i < 3000; i++) s.remove('bulk' + i); })));
   await mac.evaluate(() => { location.hash = '#/tasks'; });
   await mac.locator('.task:not(.done) .editbtn').first().click();
   await mac.click('#sheet [data-focus]');

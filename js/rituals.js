@@ -4,6 +4,9 @@ import * as store from './store.js';
 import { emojiOf, glyph } from './emoji.js';
 import { esc, sheet, toast, color } from './ui.js';
 import * as M from './model.js';
+import * as S from './schedule.js';
+import * as J from './jewish.js';
+import { dayTime } from './daytime.js';
 
 const row = (t, opts, pick) => `<li class="task"><div class="text" style="--c:${color(t.color)}"><span class="bubble" aria-hidden="true">${emojiOf(t)}</span><span class="tx"><span class="t">${esc(t.title)}</span>${t.date || M.dueOf(t) ? `<span class="meta">${[t.date ? esc(D.friendly(t.date)) : '', M.dueOf(t) && M.dueOf(t) !== t.date ? `due ${esc(D.friendly(M.dueOf(t)))}` : ''].filter(Boolean).join(' · ')}</span>` : ''}</span></div>
   <div class="movebtns" role="group" aria-label="${esc(t.title)}">${opts.map(([v, n]) => `<button type="button" data-id="${esc(t.id)}" data-v="${v}" aria-pressed="${v === pick}">${n}</button>`).join('')}</div></li>`;
@@ -53,10 +56,23 @@ export function wrapDay() {
   const today = D.iso(), tomorrow = D.addDays(today, 1);
   const done = store.all('task').filter((t) => t.done && D.iso(new Date(t.done)) === today);
   const open = store.all('task').filter((t) => !t.done && t.date && t.date <= today);
-  // The journal is optional: a line here, or skip it.
+  // What got done (with the time focused on it), what is left, and what tomorrow looks like. Nothing left moves
+  // unless you pick it. The journal is optional.
+  const spent = Math.round(done.reduce((n, t) => n + (t.spent || 0), 0));
+  const fmt = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`);
+  const tm = dayTime(tomorrow, today);
+  const tEv = tm.evs.filter((e) => e.time).sort((a, b) => a.time.localeCompare(b.time));
+  const tTasks = tm.tasks.filter((t) => !t.done);
+  const H = M.history(store.all('task'));
+  const work = tTasks.filter((t) => !t.time).reduce((n, t) => n + M.planLen(t, H).min, 0);
+  const freeT = S.freeTotal(tm.free);
+  const tomorrowLine = J.isRestDay(tomorrow) ? 'Tomorrow is a day of rest.'
+    : `${tEv.length ? `${tEv.length} event${tEv.length > 1 ? 's' : ''}, the first at ${D.time(tEv[0].time)}` : 'No events'}; ${tTasks.length} task${tTasks.length === 1 ? '' : 's'} planned${work ? ` (about ${fmt(work)})` : ''}; ${fmt(freeT)} free to work.${work > freeT ? ' That is more than fits: leave some for later.' : ''}`;
   let read;
-  sheet('Wrap up the day', `<p class="bigcount">${done.length ? `${done.length} ${glyph('party-popper', 'g big')}` : glyph('moon', 'g big')}</p><p class="hint" style="text-align:center">${done.length ? `You finished ${done.length} task${done.length > 1 ? 's' : ''} today.` : 'A quiet day. That counts too.'}</p>
+  sheet('Review your day', `<p class="bigcount">${done.length ? `${done.length} ${glyph('party-popper', 'g big')}` : glyph('moon', 'g big')}</p><p class="hint" style="text-align:center">${done.length ? `You finished ${done.length} task${done.length > 1 ? 's' : ''} today${spent ? `, with ${fmt(spent)} of focus` : ''}.` : 'A quiet day. That counts too.'}</p>
+    ${done.length ? `<details><summary>Done today</summary><ul class="rows">${done.map((t) => `<li class="task"><span class="tx"><span class="t">${esc(t.title)}</span>${t.spent ? `<span class="meta">${fmt(Math.round(t.spent))}${t.dur ? ` of ${fmt(t.dur)} estimated` : ''}</span>` : ''}</span></li>`).join('')}</ul></details>` : ''}
     ${open.length ? `<h3>Still open</h3><ul class="rows card ritual-list">${open.map((t) => row(t, [['keep', 'Leave it'], ['tomorrow', 'Tomorrow'], ['later', 'Later'], ['done', 'Done']], 'keep')).join('')}</ul>` : ''}
+    <h3>Tomorrow</h3><p class="hint">${esc(tomorrowLine)}</p>
     <label>A line for your journal (optional) <textarea name="j" rows="3" placeholder="What went well today?">${esc(store.get('j:' + today)?.body)}</textarea></label>`, {
     save: 'Close the day',
     setup: (f) => { read = choices(f); },

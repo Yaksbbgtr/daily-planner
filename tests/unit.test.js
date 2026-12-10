@@ -243,3 +243,29 @@ test('quiet hours hold reminders back, and each kind can be left to Apple', asyn
   assert.deepEqual(titles({ remRemTasks: false }), ['Late class', 'Late task']);
   assert.match(Rm.due({ recs: recs({}), tz, from: at('2026-11-24', '00:00'), to: at('2026-11-25', '00:00') })[0].url, /#\/task\/rem$/);
 });
+
+test('email review: deadlines read from the email, threads shown once', async () => {
+  const R = await import('../js/mailreview.js');
+  const at = new Date('2026-12-10T09:00').getTime(); // a Thursday
+  const t = (o) => ({ k: 'task', mail: 'https://mail', made: at, notes: 'From Prof X <x@uni.edu>\nTo me\n\nHi all.', ...o });
+  assert.equal(R.deadline(t({ title: 'Problem set 5 due Friday at 11:59pm' })).due, '2026-12-11');
+  assert.equal(R.deadline(t({ title: 'Problem set 5 due Friday at 11:59pm' })).dueTime, '23:59');
+  const d = R.deadline(t({ title: 'Field trip form', notes: 'From Office <o@school.org>\n\nPlease sign and return the form. It must be in before Dec 18. Thanks!' }));
+  assert.deepEqual([d.due, d.line], ['2026-12-18', 'It must be in before Dec 18.']);
+  assert.equal(R.deadline(t({ title: 'Newsletter', notes: 'From a\n\nNothing to see here.' })), null);
+  const list = [t({ id: '1', title: 'Lab report', made: at }), t({ id: '2', title: 'Re: Lab report', made: at + 1000 }), t({ id: '3', title: 'RE: lab report', notes: 'From Someone Else <s@x>', made: at + 2 }), t({ id: '4', title: 'Kept', reviewed: true }), t({ id: '5', title: 'Planned', date: '2026-12-11' })];
+  const th = R.threads(list);
+  assert.equal(th.length, 2, 'two senders, one thread each; kept and planned ones are not waiting');
+  const lab = th.find((x) => x.lead.id === '2');
+  assert.deepEqual(lab.rest.map((x) => x.id), ['1']);
+});
+
+test('a project’s steps stay in order and spread out under a daily cap', async () => {
+  const S = await import('../js/schedule.js');
+  const free = { '2026-12-10': [{ s: 600, e: 1200 }], '2026-12-11': [{ s: 600, e: 1200 }], '2026-12-12': [{ s: 600, e: 1200 }] };
+  const capped = Object.fromEntries(Object.entries(free).map(([d, b]) => [d, S.capFree(b, 90)]));
+  const tasks = [{ id: 'a', m: 60 }, { id: 'b', m: 80 }, { id: 'c', m: 20 }];
+  const out = S.placeTasks({ tasks, free: capped, est: (t) => t.m, dueOf: () => null, buffer: 0, minBlock: 5, inOrder: true });
+  assert.deepEqual(out.moves.map((m) => [m.id, m.date]), [['a', '2026-12-10'], ['b', '2026-12-11'], ['c', '2026-12-12']]);
+  assert.deepEqual(S.capFree([{ s: 0, e: 30 }, { s: 60, e: 200 }], 100), [{ s: 0, e: 30 }, { s: 60, e: 130 }]);
+});

@@ -35,13 +35,23 @@ export const onChange = (f) => subs.add(f);
 
 export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/-/g, '').slice(0, 16);
 export const get = (id) => (recs[id] && !recs[id].del ? recs[id] : null);
-export const all = (k) => Object.values(recs).filter((r) => r.k === k && !r.del);
+// Lists by kind are kept until the next change, since a screen asks for the same ones many times. Callers get a
+// copy, so sorting it in place is fine.
+let byKind = null;
+export const all = (k) => {
+  if (!byKind) {
+    byKind = new Map();
+    for (const r of Object.values(recs)) if (!r.del) { let l = byKind.get(r.k); if (!l) byKind.set(r.k, (l = [])); l.push(r); }
+  }
+  return (byKind.get(k) || []).slice();
+};
 export const everything = () => recs;
 
 function write(rec) {
   const prev = recs[rec.id];
   if (txn && !txn.has(rec.id)) txn.set(rec.id, prev && !prev.del ? prev : null);
   recs[rec.id] = { ...rec, u: Math.max(Date.now(), (prev?.u || 0) + 1) };
+  byKind = null;
   writeHook(rec.id);
 }
 // New one-time events also go to Apple Calendar when that is switched on (Settings: acalAuto, a calendar id).
@@ -69,8 +79,10 @@ export function change(fn, { quiet = false } = {}) {
 }
 export function absorb(remote) {
   const next = merge(recs, remote);
-  const changed = JSON.stringify(Object.values(next).map((r) => [r.id, r.u]).sort()) !== JSON.stringify(Object.values(recs).map((r) => [r.id, r.u]).sort());
+  const ids = Object.keys(next);
+  const changed = ids.length !== Object.keys(recs).length || ids.some((id) => recs[id]?.u !== next[id].u);
   recs = next;
+  byKind = null;
   if (changed) { save(); emit('remote'); }
 }
 export function importBackup(data) {

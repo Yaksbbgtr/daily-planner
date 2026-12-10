@@ -31,7 +31,9 @@ function sendNewEmails() {
       const at = m.getDate().getTime();
       if (at <= since || m.getFrom().toLowerCase().includes(me)) continue;
       const body = m.getPlainBody().replace(/\\s+\\n/g, '\\n').trim().slice(0, 1200);
-      mails.push({ id: m.getId(), at, title: m.getSubject(), notes: 'From ' + m.getFrom() + '\\nTo ' + me + '\\n\\n' + body, link: 'https://mail.google.com/mail/u/?authuser=' + encodeURIComponent(me) + '#all/' + m.getId() });
+      // One task per conversation: replies in the thread have the same id, so they do not make another task.
+      if (mails.some((x) => x.id === thread.getId())) continue;
+      mails.push({ id: thread.getId(), at, title: m.getSubject(), notes: 'From ' + m.getFrom() + '\\nTo ' + me + '\\n\\n' + body, link: 'https://mail.google.com/mail/u/?authuser=' + encodeURIComponent(me) + '#all/' + m.getId() });
       newest = Math.max(newest, at);
     }
   }

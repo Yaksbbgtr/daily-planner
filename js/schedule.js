@@ -62,22 +62,24 @@ export const clashes = (busy, s, e) => busy.filter((b) => b.s < e && b.e > s);
  * @param est     t -> minutes it still needs
  * @param dueOf   t -> deadline day or null
  * @param rank    t -> number, higher goes first among equal deadlines
+ * @param inOrder keep the tasks in the order given, each on or after the day of the one before (a project's steps)
  * @returns { moves: [{id, date, time, min}], sessions: [{id, date, s, e}], cant: [{id, why, due}] }
  */
-export function placeTasks({ tasks, free, est, dueOf, rank = () => 0, buffer = 10, minBlock = 20, minSession = 25 }) {
+export function placeTasks({ tasks, free, est, dueOf, rank = () => 0, buffer = 10, minBlock = 20, minSession = 25, inOrder = false }) {
   const days = Object.keys(free).sort();
   const room = Object.fromEntries(days.map((d) => [d, free[d].map((b) => ({ ...b }))]));
-  const order = [...tasks].sort((a, b) => (dueOf(a) || '9999').localeCompare(dueOf(b) || '9999') || rank(b) - rank(a) || (a.made || 0) - (b.made || 0));
+  const order = inOrder ? [...tasks] : [...tasks].sort((a, b) => (dueOf(a) || '9999').localeCompare(dueOf(b) || '9999') || rank(b) - rank(a) || (a.made || 0) - (b.made || 0));
   const out = { moves: [], sessions: [], cant: [] };
   const take = (d, b, min) => { const s = b.s; b.s = Math.min(b.e, s + min + buffer); room[d] = room[d].filter((x) => x.e - x.s >= minBlock); return s; };
+  let after = '';
   for (const t of order) {
     const need = Math.max(5, Math.round(est(t)));
     const due = dueOf(t);
-    const ok = days.filter((d) => !due || d <= due);
+    const ok = days.filter((d) => (!due || d <= due) && d >= after);
     let placed = false;
     for (const d of ok) {
       const b = room[d].find((x) => x.e - x.s >= need);
-      if (b) { out.moves.push({ id: t.id, date: d, time: hhmm(take(d, b, need)), min: need }); placed = true; break; }
+      if (b) { out.moves.push({ id: t.id, date: d, time: hhmm(take(d, b, need)), min: need }); placed = true; if (inOrder) after = d; break; }
     }
     // Too long for any one block: tasks that may be split get work sessions across blocks before the deadline.
     if (!placed && t.split) {
@@ -96,6 +98,7 @@ export function placeTasks({ tasks, free, est, dueOf, rank = () => 0, buffer = 1
       if (left <= 0) {
         for (const p of parts) { take(p.date, p.b, p.len); out.sessions.push({ id: p.id, date: p.date, s: p.s, e: p.e }); }
         placed = true;
+        if (inOrder) after = parts[parts.length - 1].date;
       }
     }
     if (!placed) out.cant.push({ id: t.id, due, why: due ? 'does not fit before its deadline' : 'no free time for it in these days' });
@@ -118,4 +121,18 @@ export function pickNow({ tasks, urgency, est, dueOf, today, minsFree, nextTitle
   else why.push('it is your top priority');
   if (minsFree != null) why.push(fits.length ? `it fits in the ${span(minsFree)} you have${nextTitle ? ` before ${nextTitle}` : ''}` : `nothing fits in ${span(minsFree)}, so start it now`);
   return { task: t, reason: why.join(', and '), fits: !!fits.length };
+}
+
+// Free blocks cut down to at most cap minutes in all (from the start of the day), for spreading work out.
+export function capFree(blocks, cap) {
+  if (!cap) return blocks;
+  const out = [];
+  let left = cap;
+  for (const b of blocks) {
+    if (left <= 0) break;
+    const len = Math.min(left, b.e - b.s);
+    out.push({ s: b.s, e: b.s + len });
+    left -= len;
+  }
+  return out;
 }

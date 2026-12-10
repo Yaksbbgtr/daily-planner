@@ -247,9 +247,25 @@ user (deploy, permissions, real devices)
     Apple's alert.
   - Settings spells out who rings for what.
 
-### Phase 5 — Refinement
-- ⬜ Gmail review inbox, deadlines pulled out of emails, thread deduplication
-- ⬜ Splitting projects into steps and scheduling them, evening review, performance
+### Phase 5 — Refinement (done 2026-12-10)
+- ✅ **Email review** (`js/mailreview.js`): tasks from email wait in "From email to review" on Today and Tasks,
+  not in the Inbox. Each can be Kept, done today, dismissed as not a task, or left for later.
+  - Deadlines are read on the device: the earliest date on a line with due, deadline, by, before or until, counted
+    from the day the email came. The line it came from is shown, and it can be unticked. Nothing from email goes to
+    Claude for this.
+  - Threads: replies (Re:/Fwd:, same sender) show as one, and keeping or dismissing it clears the rest. The Gmail
+    script now sends the thread id, so a new install makes one task per conversation.
+- ✅ **Projects** (`js/projectplan.js`):
+  - ✨ Break into tasks: Claude (`ai` function, mode `project`) proposes ordered tasks with minutes. Only the
+    project's name, notes, deadline and task titles are sent. You tick which to add.
+  - Plan it over the days: the open tasks, in order, spread out up to the deadline (or two weeks), with a cap on
+    time per day (1, 2 or 3 h, or as much as fits). Shown as proposals through the same sheet as Replan.
+- ✅ **Evening review**: from 6 PM (or 2 hours before the end of the working day), Today shows Review your day. It
+  covers what got done (focus time against estimates), what is left (nothing moves unless you pick it), and
+  tomorrow (events, planned work against free time, or that it is a day of rest).
+- ✅ **Performance**: `store.all` keeps lists by kind until the next change, and checking for incoming sync changes
+  no longer serializes everything. With 3,000 extra tasks, Today draws in about 55 ms and Tasks in about 110 ms
+  (browser test).
 
 ## 4. Known limitations
 
