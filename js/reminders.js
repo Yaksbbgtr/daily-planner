@@ -56,7 +56,8 @@ export function due({ recs, apple = null, tz, from, to }) {
       push(`e:${e.id}:${d}:${m}`, epoch(d, e.time, tz) - m * 60000, e.title || 'Event', [`${before(m)} · ${clock(e.time)}${e.end ? ' – ' + clock(e.end) : ''}`, e.loc].filter(Boolean).join(' · '));
     }
   }
-  for (const e of apple?.events || []) {
+  // Apple Calendar already alerts for its own events, so the planner only does too if asked (remApple).
+  for (const e of settings.remApple ? apple?.events || [] : []) {
     const m = lead({}, s.remEv);
     if (!e.s || hide.includes(e.cal) || m === null) continue;
     const at = e.s * 1000;

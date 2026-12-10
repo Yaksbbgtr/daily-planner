@@ -312,6 +312,9 @@ const srv = http.createServer((q, r) => {
   // Ask Claude: one sentence becomes several entries, with one Undo
   await phone.waitForFunction(() => !document.querySelector('#sheet').open);
   await phone.evaluate(() => { window.__fn = { ai: (b) => { window.__asked = b; return { items: [{ kind: 'task', title: 'Call mom', date: null, time: null, end: null, star: false, tags: [], notes: '' }, { kind: 'event', title: 'Gym', date: '2026-11-25', time: '07:00', end: null, star: false, tags: [], notes: '' }] }; } }; });
+  // Claude's buttons only show once the function answers the health check (bug: shown before it was known to work).
+  assert.equal(await phone.evaluate(() => import('./js/ai.js').then((m) => m.ready())), false, 'not ready before the check');
+  assert.equal(await phone.evaluate(() => import('./js/ai.js').then((m) => m.probe(true))), true, 'ready once the function answers');
   await phone.evaluate(() => import('./js/editors.js').then((m) => m.quickAdd({}))); await phone.waitForSelector('#qa');
   await phone.fill('#qa', 'call mom and gym tomorrow 7am');
   await phone.tap('#sheet .ask');
@@ -441,9 +444,24 @@ const srv = http.createServer((q, r) => {
   assert.equal(await phone.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(5, 5, 5)');
   // plan the day, wrap it up, and the focus timer
   await mac.evaluate(() => { location.hash = '#/today'; });
+  // Regression (overhaul phase 1): it is 1:20 PM and the plan button is still there (it used to vanish at 11 AM).
+  await mac.evaluate(() => import('./js/store.js').then((s) => s.change(() => { s.remove('plan:2026-11-27'); s.put({ id: 'late1', k: 'task', made: 1, title: 'Old essay', date: '2026-11-20', done: null }); s.put({ id: 'late2', k: 'task', made: 2, title: 'Draft', date: '2026-11-25', due: '2026-12-04', done: null }); })));
+  await mac.waitForSelector('.ritual[data-act=planDay]');
+  // Free time shows up to the end of the working day, as a tappable block, not only 90-minute gaps between items.
+  assert.ok(await mac.locator('.timeline .gap button').count() > 0, 'free blocks on the timeline');
+  // Planning the day leaves late tasks where they are unless you choose (it used to move them all to today).
   await mac.evaluate(() => import('./js/rituals.js').then((m) => m.planDay())); await mac.waitForSelector('#sheet[open]');
   await mac.screenshot({ path: shots + '/plan.png' });
   await mac.click('#sheet .primary');
+  const kept = await mac.evaluate(() => import('./js/store.js').then((s) => [s.get('late1').date, s.get('late2').date]));
+  assert.deepEqual(kept, ['2026-11-20', '2026-11-25'], 'nothing moved by default');
+  // "Later" clears the planned day and keeps the deadline.
+  await mac.evaluate(() => import('./js/rituals.js').then((m) => m.planDay())); await mac.waitForSelector('#sheet[open]');
+  await mac.click('#sheet button[data-id="late1"][data-v="later"]');
+  await mac.click('#sheet .primary');
+  const later = await mac.evaluate(() => import('./js/store.js').then((s) => s.get('late1')));
+  assert.deepEqual([later.date, later.due], [null, '2026-11-20'], 'Later keeps the deadline');
+  await mac.evaluate(() => import('./js/store.js').then((s) => s.change(() => { s.remove('late1'); s.remove('late2'); })));
   await mac.evaluate(() => import('./js/rituals.js').then((m) => m.wrapDay())); await mac.waitForSelector('#sheet[open]');
   await mac.screenshot({ path: shots + '/wrap.png' });
   await mac.click('#sheet .primary');

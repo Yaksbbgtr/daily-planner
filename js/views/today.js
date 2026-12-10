@@ -8,10 +8,19 @@ import { emojiOf, glyph } from '../emoji.js';
 import { color, esc, icon } from '../ui.js';
 import * as checklist from '../checklist.js';
 import { ready as aiReady } from '../ai.js';
+import * as M from '../model.js';
+import * as S from '../schedule.js';
+import * as sync from '../sync.js';
+import { ago } from './settings.js';
 
 export const st = { day: null };
+// Apple data that may be out of date says so, instead of looking current.
+function staleNote() {
+  const f = sync.appleFresh();
+  return f?.stale ? `<p class="stalenote" role="status">${glyph('cloud-off', 'g s')} Apple Calendar and Reminders as of ${esc(ago(f.at))}. <a href="#/settings">Why?</a></p>` : '';
+}
 const p2 = (n) => String(n).padStart(2, '0');
-const mins = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+const mins = S.mins;
 const hm = (d) => `${p2(d.getHours())}:${p2(d.getMinutes())}`;
 const span = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`);
 
@@ -96,23 +105,33 @@ function timeline(day, today) {
     for (const x of z) if (pick[x.id]) timed.push({ kind: 'zman', at: hm(x.at), name: x.name, emoji: pick[x.id], when: x.at });
     for (const x of J.day(day).items) if (x.at && (x.kind === 'candles' || x.kind === 'ends')) timed.push({ kind: 'zman', at: hm(x.at), name: x.text, emoji: 'candle', when: x.at, holy: true });
   }
-  timed.sort((a, b) => a.at.localeCompare(b.at) || (a.kind === 'zman' ? -1 : 1));
   const nowM = day === today ? new Date().getHours() * 60 + new Date().getMinutes() : null;
-  let html = '', lastEnd = null, nowShown = nowM === null;
+  // Free time you could use: within your working hours, from now on today, around everything timed (with the
+  // buffer), on days that are not Shabbos or Yom Tov.
+  const W = S.workOf(store.settings());
+  const busy = timed.filter((x) => x.kind !== 'zman' && !(x.kind === 'task' && x.t.done)).map((x) => (x.kind === 'event'
+    ? (x.e.time ? S.stretch(x.e.time, x.e.end, 30) : { s: 0, e: mins(x.e.end) })
+    : S.stretch(x.at, null, M.leftOf(x.t).min)));
+  // Erev Shabbos and Yom Tov: free time ends an hour (prepMin) before candle lighting, to get ready.
+  const candles = J.day(day).items.find((x) => x.kind === 'candles' && x.at);
+  const prep = Number.isFinite(store.settings().prepMin) ? store.settings().prepMin : 60;
+  const from = Math.max(mins(W.dayStart), nowM ?? 0), to = Math.min(mins(W.dayEnd), candles ? mins(hm(candles.at)) - prep : 1440);
+  const free = day < today || J.isRestDay(day) ? [] : S.freeBlocks(busy, { from: Math.ceil(from / 5) * 5, to, buffer: W.buffer, min: W.minBlock });
+  for (const b of free) timed.push({ kind: 'free', at: S.hhmm(b.s), b });
+  timed.sort((a, b) => a.at.localeCompare(b.at) || (a.kind === 'zman' ? -1 : 1));
+  let html = '', nowShown = nowM === null;
   const nowLine = () => `<li class="nowline" aria-label="Now"><span>${esc(D.time(`${p2(Math.floor(nowM / 60))}:${p2(nowM % 60)}`))}</span></li>`;
   for (const it of timed) {
     const m = mins(it.at);
     if (!nowShown && m > nowM) { html += nowLine(); nowShown = true; }
-    if (it.kind !== 'zman' && lastEnd !== null && m - lastEnd >= 90) html += `<li class="gap">${span(m - lastEnd)} free</li>`;
-    if (it.kind === 'zman') html += `<li class="zman ${it.holy ? 'holy' : ''}"><span class="time">${esc(J.formatTime(it.when))}</span><span class="dot">${glyph(it.emoji)}</span><span class="t">${esc(it.name)}</span></li>`;
+    if (it.kind === 'free') html += `<li class="gap"><button class="plain" data-act="quickAdd" data-kind="task" data-date="${day}" data-time="${it.at}" aria-label="${esc(span(it.b.e - it.b.s))} free from ${esc(D.time(it.at))}. Add something">${esc(span(it.b.e - it.b.s))} free · ${esc(D.time(it.at))}–${esc(D.time(S.hhmm(it.b.e)))}</button></li>`;
+    else if (it.kind === 'zman') html += `<li class="zman ${it.holy ? 'holy' : ''}"><span class="time">${esc(J.formatTime(it.when))}</span><span class="dot">${glyph(it.emoji)}</span><span class="t">${esc(it.name)}</span></li>`;
     else if (it.kind === 'event') {
       const e = it.e;
       html += `<li class="slot"><span class="time">${e.time ? esc(D.time(e.time)) : ''}</span><button class="block" data-act="openEvent" data-id="${esc(e.id)}" data-day="${day}" ${e.occ ? `data-occ="${e.occ}"` : ''} style="--c:${color(e.color)}"><span class="bubble">${emojiOf({ ...e, k: 'event' })}</span><span class="what"><span class="t">${esc(e.title)}</span><span class="meta">${[e.time && e.end ? `${D.time(e.time)} – ${D.time(e.end)}` : e.cont && e.end ? `until ${D.time(e.end)}` : '', esc(e.loc || ''), e.apple ? esc(e.cal) : '', e.links?.length ? '🔗' : ''].filter(Boolean).join('<i></i>')}</span></span></button></li>`;
-      if (e.end) lastEnd = Math.max(lastEnd ?? 0, mins(e.end)); else lastEnd = Math.max(lastEnd ?? 0, m + 30);
     } else {
       const t = it.t;
-      html += `<li class="slot ${t.done ? 'done' : ''}"><span class="time">${esc(D.time(t.time))}</span><div class="block task-block" style="--c:${color(t.color)}"><button class="bubble" data-act="toggleTask" data-id="${esc(t.id)}" aria-hidden="true" tabindex="-1">${emojiOf(t)}</button><button class="what" data-act="toggleTask" data-id="${esc(t.id)}" aria-hidden="true" tabindex="-1"><span class="t">${esc(t.title)}</span><span class="meta">${t.dur ? `${D.time(t.time)} – ${D.time(D.addMinutes(t.time, t.dur))}` : D.time(t.time)}${progOf(t) && !t.done ? ` · ${progOf(t)}%` : ''}</span>${progOf(t) && !t.done ? progBar(progOf(t)) : ''}</button><button class="editbtn" data-act="editTask" data-id="${esc(t.id)}" aria-label="Edit ${esc(t.title)}">${glyph('pencil')}</button><button class="check" data-act="toggleTask" data-id="${esc(t.id)}" role="checkbox" aria-checked="${!!t.done}" aria-label="${esc(t.title)}"></button></div></li>`;
-      lastEnd = Math.max(lastEnd ?? 0, m + (t.dur || 30));
+      html += `<li class="slot ${t.done ? 'done' : ''}"><span class="time">${esc(D.time(t.time))}</span><div class="block task-block" style="--c:${color(t.color)}"><button class="bubble" data-act="toggleTask" data-id="${esc(t.id)}" aria-hidden="true" tabindex="-1">${emojiOf(t)}</button><button class="what" data-act="toggleTask" data-id="${esc(t.id)}" aria-hidden="true" tabindex="-1"><span class="t">${esc(t.title)}</span><span class="meta">${t.dur ? `${D.time(t.time)} – ${D.time(D.addMinutes(t.time, t.dur))}` : `${D.time(t.time)} · length not set`}${progOf(t) && !t.done ? ` · ${progOf(t)}%` : ''}</span>${progOf(t) && !t.done ? progBar(progOf(t)) : ''}</button><button class="editbtn" data-act="editTask" data-id="${esc(t.id)}" aria-label="Edit ${esc(t.title)}">${glyph('pencil')}</button><button class="check" data-act="toggleTask" data-id="${esc(t.id)}" role="checkbox" aria-checked="${!!t.done}" aria-label="${esc(t.title)}"></button></div></li>`;
     }
   }
   if (!nowShown) html += nowLine();
@@ -152,7 +171,9 @@ export function render(sub) {
   const parsha = J.parshaFor(day);
   const hour = new Date().getHours();
   const hello = day !== today ? D.friendly(day, today) : hour < 5 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const late = day === today ? store.all('task').filter((t) => !t.done && t.date && t.date < today).sort(taskSort) : [];
+  // Past their deadline, or planned for a day that has gone by. Nothing moves by itself.
+  const late = day === today ? store.all('task').filter((t) => M.isLate(t, today) || M.isLeftover(t, today)).sort(taskSort) : [];
+  const overdue = late.filter((t) => M.isLate(t, today)).length;
   // Tap the day's name or date to jump to any day; the arrows step a day back or forward.
   return `<div class="today"><header class="hero"><div class="daypick"><p class="eyebrow">${esc(hello)}</p><h1>${esc(D.weekday(day))} <span class="caret" aria-hidden="true">${icon('right')}</span></h1>
       <p class="sub">${esc(D.monthDay(day))} · <span lang="he" dir="rtl">${esc(heb.full)}</span>${heb.night ? ' · after sunset' : ''}</p>
@@ -161,10 +182,11 @@ export function render(sub) {
     <div class="daynav"><button class="roundbtn" data-act="dayStep" data-n="-1" aria-label="Day before">${icon('left')}</button>${day !== today ? `<button class="pillbtn" data-act="pickToday" data-day="${today}">Back to today</button>` : `<span class="hint">Tap the date to pick a day</span>`}<button class="roundbtn" data-act="dayStep" data-n="1" aria-label="Day after">${icon('right')}</button></div>
     ${items.length || parsha ? `<div class="chips">${jewishChips(items)}${parsha ? `<span class="chip parsha">${esc(parsha)}</span>` : ''}</div>` : ''}
     ${glance(day, today)}
-    ${day === today && new Date().getHours() < 11 && !store.get('plan:' + today) ? `<button class="ritual" data-act="planDay"><span class="bubble">${glyph('sun')}</span><span><b>Plan your day</b><span class="meta">Pick what today is for</span></span></button>` : ''}
+    ${staleNote()}
+    ${day === today && !store.get('plan:' + today) ? `<button class="ritual" data-act="planDay"><span class="bubble">${glyph('sun')}</span><span><b>Plan your day</b><span class="meta">Pick what today is for</span></span></button>` : ''}
     ${tefillin(day, today)}
     ${checklist.card(day, today)}
-    ${late.length ? `<section class="card tasks late-card"><header><h2 class="late">Overdue</h2>${aiReady() ? '<button class="plain" data-act="askClaude" data-q="Find a good time for my overdue tasks in the next few days">✨ Reschedule</button>' : ''}<button class="plain" data-act="rollOver">Move all to today</button></header><ul class="rows">${late.map((t) => taskRow(t)).join('')}</ul></section>` : ''}
+    ${late.length ? `<section class="card tasks late-card"><header><h2 class="${overdue ? 'late' : ''}">${overdue === late.length ? 'Overdue' : overdue ? 'Overdue and left from before' : 'Left from before'}</h2>${aiReady() ? '<button class="plain" data-act="askClaude" data-q="Find a good time for my overdue tasks in the next few days">✨ Reschedule</button>' : ''}<button class="plain" data-act="rollOver">Move all to today</button></header><ul class="rows">${late.map((t) => taskRow(t)).join('')}</ul></section>` : ''}
     <div class="cols"><div>${timeline(day, today)}</div><div>
       ${habits(day, today)}
       <section class="card"><header><h2>Journal</h2><button class="plain" data-act="go" data-to="#/notes/journal">Past days</button></header>

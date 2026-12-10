@@ -748,3 +748,13 @@ button.spark[data-aisteps] { margin-top: 10px; }
 #sheet .asks .pillbtn { flex: none; }
 #sheet .askrow { display: flex; gap: 8px; align-items: flex-end; }
 #sheet .askrow textarea { flex: 1; min-height: 48px; resize: none; }
+
+/* Overhaul phase 1: deadlines, conflicts, free time, Apple freshness. */
+.timeline .gap .plain { font: inherit; color: var(--faint); padding: 2px 0; }
+.timeline .gap .plain:hover, .timeline .gap .plain:focus-visible { color: var(--accent); }
+.stalenote { color: var(--faint); font-size: 14px; margin: 4px 4px 10px; display: flex; gap: 6px; align-items: center; }
+.conflict { border: 1px solid var(--late, #ff6b5c); border-radius: 12px; padding: 8px 12px; margin: 0 0 12px; }
+.conflict p { margin: 4px 0; font-size: 14px; }
+.check .warn { display: block; color: var(--late, #ff6b5c); font-size: 13px; }
+.calrow .nm .hint { display: block; font-weight: 400; }
+.task .meta .src { display: inline-flex; gap: 3px; align-items: center; }
