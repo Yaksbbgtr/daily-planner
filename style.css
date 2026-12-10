@@ -758,3 +758,35 @@ button.spark[data-aisteps] { margin-top: 10px; }
 .check .warn { display: block; color: var(--late, #ff6b5c); font-size: 13px; }
 .calrow .nm .hint { display: block; font-weight: 400; }
 .task .meta .src { display: inline-flex; gap: 3px; align-items: center; }
+
+/* Overhaul phase 2: Today / Plan / More, Now and Next, Top 3, folded extras. */
+:root { --dock: min(340px, calc(100vw - 32px)); }
+.glancecard.nownext { justify-content: flex-start; gap: 10px; padding: 14px; }
+.nownext .nowrow { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; color: var(--ink); text-decoration: none; padding: 4px 4px; border-radius: 14px; width: 100%; }
+.nownext .nowrow + .nowrow { border-top: 1px solid var(--line); padding-top: 10px; border-radius: 0; }
+.nownext .nt { font-size: 19px; font-weight: 750; display: flex; gap: 8px; align-items: center; }
+.nownext .nowrow.live .lbl:first-child, .nownext .nowrow.soon .lbl b { color: var(--accent); }
+.nownext .nowrow.free .nt { color: var(--good); }
+.nownext .lbl b { color: var(--ink); font-weight: 750; }
+.top3 .fit { list-style: none; padding: 12px 18px 4px; margin: 0; color: var(--soft); font-size: 15px; }
+.top3 .fit b { color: var(--ink); }
+.top3 .fit.late, .top3 .fit.late b { color: var(--late); }
+.folds { display: flex; flex-direction: column; gap: 12px; }
+details.fold { padding: 0; }
+details.fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 16px 18px; font-weight: 750; font-size: 17px; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::after { content: ''; margin-left: auto; width: 9px; height: 9px; border-right: 2px solid var(--faint); border-bottom: 2px solid var(--faint); transform: rotate(-45deg); transition: transform .2s; }
+details.fold[open] > summary::after { transform: rotate(45deg); }
+details.fold > summary .hint { margin-left: 4px; }
+details.fold > .card, details.fold .card { margin: 0; box-shadow: none; background: transparent; }
+details.fold > .card > header h2 { display: none; }
+.foldtools { display: flex; gap: 8px; justify-content: flex-end; padding: 0 14px 6px; flex-wrap: wrap; }
+.planswitch { display: flex; width: min(420px, 100%); margin: 4px auto 6px; }
+.planswitch a { flex: 1; text-align: center; padding: 8px 14px; min-height: 40px; border-radius: 999px; font-size: 15px; font-weight: 700; color: var(--soft); text-decoration: none; display: grid; place-items: center; }
+.planswitch a[aria-current=page] { background: var(--accent); color: var(--on-accent); }
+.moregrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.moretile { background: var(--card); border-radius: var(--r); padding: 18px; display: flex; flex-direction: column; gap: 6px; color: var(--ink); text-decoration: none; box-shadow: inset 0 0 0 1px var(--line); min-height: 130px; }
+.moretile .bubble { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+.moretile .nm { font-size: 18px; font-weight: 750; margin-top: auto; }
+.folds details.fold > section.card { background: none !important; box-shadow: none !important; border: 0 !important; margin: 0 !important; }
+.folds details.fold > section.card > header { padding-top: 0; justify-content: flex-end; }

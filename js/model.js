@@ -70,3 +70,25 @@ export function whenText(t, today = D.iso(), { showDate = true } = {}) {
   if (showDate && t.date && t.date !== due) bits.push({ text: t.date === today ? 'Working on it today' : `Work on ${D.friendly(t.date, today)}`, late: false });
   return bits;
 }
+
+// How much a task matters today, for Top 3 (deterministic: deadline, then the day you picked, then priority).
+// 0 means it has no claim on today. Tasks with a set time today are on the timeline instead.
+export function urgency(t, today = D.iso()) {
+  if (t.done || (t.date && t.date > today)) return 0;
+  let s = 0;
+  const due = dueOf(t);
+  if (due) {
+    const d = D.diffDays(today, due);
+    s += d < 0 ? 100 + Math.min(-d, 10) : d === 0 ? 80 : d === 1 ? 50 : d <= 3 ? 30 : d <= 7 ? 10 : 0;
+  }
+  if (t.date === today) s += 40;
+  else if (t.date && t.date < today) s += 20;
+  s += prioOf(t) * 12;
+  if (s && (t.prog || 0) > 0) s += 5;
+  return s;
+}
+export function topTasks(tasks, today = D.iso(), n = 3) {
+  return tasks.filter((t) => !(t.date === today && t.time))
+    .map((t) => [urgency(t, today), t]).filter(([s]) => s > 0)
+    .sort((a, b) => b[0] - a[0] || (a[1].made || 0) - (b[1].made || 0)).slice(0, n).map(([, t]) => t);
+}

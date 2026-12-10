@@ -166,9 +166,35 @@ user (deploy, permissions, real devices)
      Reminders access once you switch Reminders on.
   4. In Settings > Apple Calendar and Reminders, turn on Reminders and pick the lists.
 
-### Phase 2 — Simplified interface
-- ⬜ Today: Now, Next commitment with a countdown, Top 3, Time left, an actionable timeline, and secondary sections collapsed
-- ⬜ Navigation: Today / Plan / More
+### Phase 2: Simpler interface (built 2026-12-10)
+- ✅ Phase 1 deployed 2026-12-10:
+  - The `mac` and `ai` functions are deployed.
+  - Helper 2.0 is installed and running.
+  - Reminders sync is verified live: 11 reminders from 3 lists imported, with due dates, times and repeats intact.
+  - Writing to Apple Calendar is verified live: a test event created in the app appeared in Home within 8 s and
+    linked back.
+  - Still to verify: completing a reminder from each side.
+  - Added afterwards: automatic Apple Calendar (`settings.acalAuto`). New one-time events go to the chosen
+    calendar, and switching it on also sends upcoming ones.
+- ✅ **Today** (`views/today.js`):
+  - **Now and Next card.** It shows what is happening now: an appointment, a focus session, or free time ("1 h 30
+    min until 2:50 PM", tap to add). It also shows the next commitment with a countdown.
+  - **Top 3.** These come from `model.topTasks`, which is deterministic. The order is: past the deadline, then due
+    today, then planned for today, then priority or starred. Tasks with a set time are on the timeline instead.
+  - **Fit line.** It compares free working time with the estimated work planned for today, says how many lengths
+    are guesses, and says when the plan is bigger than the time.
+  - **Timeline.** It contains the free blocks. "Also today" holds the rest of today's tasks.
+  - **Folded sections, remembered across visits.** These are overdue and left from before, the daily checklist,
+    habits and the journal.
+  - **Still visible:** the zmanim card, the stale-Apple warning, Plan your day and tefillin.
+- ✅ **Navigation: Today / Plan / More.**
+  - Plan has a switch for Tasks, Calendar and Projects, and remembers the one last open.
+  - More has tiles for Lists, Notes, Journal, Zmanim and Settings.
+  - Keys 1–3 switch tabs.
+- Tests:
+  - Top 3 ranking (unit).
+  - In the browser: three tabs; Plan remembering its screen; folds starting closed and being remembered; the Top 3
+    contents and order.
 
 ### Phase 3 — Intelligent scheduling
 - ⬜ Deterministic scheduling engine (`js/schedule.js`)

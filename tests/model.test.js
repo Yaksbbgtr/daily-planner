@@ -63,3 +63,18 @@ test('what a task row says about when', () => {
   assert.deepEqual(M.whenText({ date: '2026-12-11' }, T).map((b) => b.text), ['Tomorrow']);
   assert.deepEqual(M.whenText({ date: T, due: '2026-12-12' }, T).map((b) => b.text), ['Due Saturday', 'Working on it today']);
 });
+
+test('Top 3: overdue first, then due today, then what you planned for today, then priority', () => {
+  const ts = [
+    { id: 'plain', k: 'task', made: 1 },
+    { id: 'today', k: 'task', made: 2, date: T, due: null },
+    { id: 'late', k: 'task', made: 3, date: '2026-12-01' },
+    { id: 'dueToday', k: 'task', made: 4, due: T, date: null },
+    { id: 'star', k: 'task', made: 5, star: true },
+    { id: 'timed', k: 'task', made: 6, date: T, time: '10:00', due: T },
+    { id: 'tomorrow', k: 'task', made: 7, date: '2026-12-11' },
+    { id: 'done', k: 'task', made: 8, due: '2026-12-01', done: 5 },
+  ];
+  assert.deepEqual(M.topTasks(ts, T).map((t) => t.id), ['late', 'dueToday', 'today']);
+  assert.deepEqual(M.topTasks(ts, T, 9).map((t) => t.id), ['late', 'dueToday', 'today', 'star']);
+});

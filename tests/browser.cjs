@@ -42,6 +42,8 @@ const srv = http.createServer((q, r) => {
     await c.route('**/js/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const CLOUD = { url: 'https://test.supabase.co', key: 'test' };" }));
     await c.exposeBinding('__pg', (src, u, op) => pg(u, op));
     await c.addInitScript((u) => localStorage.setItem('fake.account', JSON.stringify(u)), me);
+    // Today's extra sections start folded; these tests use them, so they start unfolded (folding is tested below).
+    if (!opts.folded) await c.addInitScript(() => { if (!localStorage.getItem('planner.folds')) localStorage.setItem('planner.folds', JSON.stringify(['f-late', 'f-check', 'f-habits', 'f-journal'])); });
     pages.push(p);
     await p.goto(url);
     return p;
@@ -51,6 +53,19 @@ const srv = http.createServer((q, r) => {
     if (kind) await p.click(`[data-kind=${kind}] >> nth=-1`);
     await p.click('#sheet .primary');
   };
+  // A fresh device: Today's extras start folded, and stay open once opened, after a reload too.
+  const fresh = await device({ folded: true });
+  await fresh.waitForSelector('#f-habits');
+  assert.equal(await fresh.evaluate(() => [...document.querySelectorAll('details.fold')].some((d) => d.open)), false, 'folded at first');
+  await fresh.click('#f-habits > summary'); await fresh.waitForFunction(() => localStorage.getItem('planner.folds')?.includes('f-habits'));
+  await fresh.reload(); await fresh.waitForSelector('#f-habits');
+  assert.equal(await fresh.evaluate(() => document.querySelector('#f-habits').open), true, 'remembered');
+  // Three tabs: Today, Plan and More, and Plan returns to whichever of its screens was open.
+  assert.deepEqual(await fresh.locator('#nav a span').allTextContents(), ['Today', 'Plan', 'More']);
+  await fresh.click('#nav a[data-tab=plan]'); await fresh.waitForSelector('.planswitch');
+  await fresh.click('.planswitch a[href="#/calendar"]'); await fresh.waitForSelector('.calhead');
+  await fresh.click('#nav a[data-tab=more]'); await fresh.waitForSelector('.moregrid');
+  await fresh.click('#nav a[data-tab=plan]'); await fresh.waitForSelector('.calhead');
   // data saved under the old name carries over
   const old = await device({});
   await old.evaluate(() => { localStorage.clear(); localStorage.setItem('luach.data', JSON.stringify({ v: 1, recs: { x: { id: 'x', k: 'task', u: 1, title: 'Old task', date: null, done: null } } })); });
@@ -70,13 +85,15 @@ const srv = http.createServer((q, r) => {
   await add(mac, 'Trash every mon and thu');
   await add(mac, '<img src=x onerror=alert(1)> today');
   assert.equal(await mac.locator('.timeline .block').count(), 1);
-  assert.equal(await mac.locator('.today .task').count(), 2);
+  // Top 3 holds today's two tasks and the starred one (the rest of today's tasks would sit under Also today).
+  assert.equal(await mac.locator('.today .task').count(), 3);
+  assert.deepEqual(await mac.locator('.top3 .task .t').allTextContents(), ['Buy challah', '<img src=x onerror=alert(1)>', 'Pay electric bill']);
   assert.equal(await mac.locator('main img').count(), 0);
   // complete and undo
   await mac.click('.tick[aria-label="Buy challah today"], .tick[aria-label="Buy challah"]');
-  assert.equal(await mac.locator('.anytime .task:not(.done)').count(), 1);
+  assert.equal(await mac.locator('.top3 .task:not(.done)').count(), 2);
   await mac.click('#toast button');
-  assert.equal(await mac.locator('.anytime .task:not(.done)').count(), 2);
+  assert.equal(await mac.locator('.top3 .task:not(.done)').count(), 3);
   // repeating task moves on
   await mac.evaluate(() => { location.hash = '#/tasks'; });
   await mac.click('.tick[aria-label="Trash"]');
@@ -274,15 +291,15 @@ const srv = http.createServer((q, r) => {
   assert.ok(await pillOn(phone), 'highlight on Today');
   await phone.screenshot({ path: shots + '/p-dock.png', clip: { x: 0, y: 700, width: 390, height: 144 } });
   const tabAt = (n) => phone.evaluate((n) => { const r = document.querySelectorAll('#nav a')[n].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, n);
-  const [x0, y0] = await tabAt(0), [x3] = await tabAt(4);
+  const [x0, y0] = await tabAt(0), [x3] = await tabAt(2);
   await phone.mouse.move(x0, y0); await phone.mouse.down();
   for (let i = 1; i <= 8; i++) await phone.mouse.move(x0 + ((x3 - x0) * i) / 8, y0);
   await phone.mouse.up();
-  await phone.waitForFunction(() => location.hash === '#/lists');
+  await phone.waitForFunction(() => location.hash === '#/more');
   await phone.waitForTimeout(600);
-  assert.ok(await pillOn(phone), 'highlight slid to Lists');
-  await phone.click('#nav [data-tab=calendar]');
-  await phone.waitForFunction(() => location.hash === '#/calendar');
+  assert.ok(await pillOn(phone), 'highlight slid to More');
+  await phone.evaluate(() => { location.hash = '#/calendar'; });
+  await phone.waitForFunction(() => document.querySelector('#nav [data-tab=plan]').getAttribute('aria-current') === 'page');
   // swiping a task row right finishes it
   await phone.evaluate(() => { location.hash = '#/tasks'; }); await phone.waitForTimeout(100);
   const row = await phone.evaluate(() => { const li = [...document.querySelectorAll('li.task')].find((x) => /Fix shelf/.test(x.textContent)); li.scrollIntoView({ block: 'center' }); const r = li.getBoundingClientRect(); return [r.left + 60, r.top + r.height / 2]; });

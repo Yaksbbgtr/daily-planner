@@ -15,6 +15,8 @@ import * as tasks from './views/tasks.js';
 import * as lists from './views/lists.js';
 import * as notes from './views/notes.js';
 import * as settings from './views/settings.js';
+import * as more from './views/more.js';
+import * as plan from './views/plan.js';
 import * as rituals from './rituals.js';
 import * as focus from './focus.js';
 import * as checklist from './checklist.js';
@@ -80,10 +82,10 @@ const planSoon = () => { clearTimeout(tfTimer); tfTimer = setTimeout(planTefilli
 const ownColors = () => { const s = store.settings(); return { accent: s.accent || null, bg: s.bg || null, ink: s.ink || null, hl: s.hl || null }; };
 applyTheme(store.local.get('theme') || store.settings().theme, store.local.get('colors') || ownColors());
 
-const VIEWS = { today, calendar, tasks, lists, notes, settings };
-const NAMES = { today: 'Today', calendar: 'Calendar', tasks: 'Tasks', lists: 'Lists', notes: 'Notes', settings: 'Settings' };
+const VIEWS = { today, calendar, tasks, lists, notes, settings, more };
+const NAMES = { today: 'Today', calendar: 'Calendar', tasks: 'Tasks', lists: 'Lists', notes: 'Notes', settings: 'Settings', more: 'More' };
 const main = $('#main');
-const open = new Set(); // which <details> are open, kept across renders
+const open = new Set(store.local.get('folds') || []); // which <details> are open, kept across renders (Today's folds also across visits)
 let route = [], stale = false, focusAfter = null, shownDay = D.iso();
 
 function readRoute() {
@@ -91,11 +93,12 @@ function readRoute() {
   return Object.hasOwn(VIEWS, r[0]) ? r : ['today'];
 }
 // The tab bar is built once, so the highlight can slide from tab to tab instead of jumping.
-// Projects lives inside Tasks (#/tasks/projects) but gets its own tab.
-const TABS = [['today', '#/today'], ['calendar', '#/calendar'], ['tasks', '#/tasks'], ['projects', '#/tasks/projects'], ['lists', '#/lists'], ['notes', '#/notes'], ['settings', '#/settings']];
+// Three tabs: Today, Plan (tasks, calendar, projects) and More (lists, notes, journal, settings).
+const TABS = [['today', '#/today', 'Today'], ['plan', plan.lastPlan(), 'Plan'], ['more', '#/more', 'More']];
 const nav = $('#nav');
-nav.innerHTML = `<span class="pill" aria-hidden="true"></span>` + TABS.map(([v, href]) => `<a href="${href}" data-tab="${v}" draggable="false">${icon(v)}<span>${v === 'projects' ? 'Projects' : NAMES[v]}</span></a>`).join('');
-const tabNow = () => (route[0] === 'tasks' && route[1] === 'projects' ? 'projects' : route[0]);
+nav.innerHTML = `<span class="pill" aria-hidden="true"></span>` + TABS.map(([v, href, n]) => `<a href="${href}" data-tab="${v}" draggable="false">${icon(v)}<span>${n}</span></a>`).join('');
+const tabOf = (r) => (r[0] === 'today' && r[1] !== 'zmanim' ? 'today' : plan.planOf(r) ? 'plan' : 'more');
+const tabNow = () => tabOf(route);
 const pill = $('.pill', nav);
 function placePill(el, animate = true) {
   if (!el) { pill.style.opacity = '0'; return; }
@@ -200,6 +203,9 @@ function turn(swap, dir) {
 function go() {
   flush();
   const r = readRoute();
+  // Plan remembers which of its three screens was open.
+  const pk = plan.planOf(r);
+  if (pk) { const h = plan.PLAN.find((x) => x[0] === pk)[1]; store.local.set('planTab', h); nav.querySelector('[data-tab=plan]').setAttribute('href', h); }
   const moved = r.join('/') !== route.join('/');
   if (r[0] !== 'notes') notes.st.q = '';
   if (!moved || !route.length) { route = r; render(); return; }
@@ -207,7 +213,7 @@ function go() {
   const from = tabNow();
   const was = route;
   const swap = () => { route = r; document.activeElement?.blur?.(); scrollTo(0, 0); render(); if (focusAfter) { $(focusAfter)?.focus(); focusAfter = null; } };
-  const to = r[0] === 'tasks' && r[1] === 'projects' ? 'projects' : r[0];
+  const to = tabOf(r);
   let dir = 'fade';
   if (from !== to) dir = tabs.indexOf(to) > tabs.indexOf(from) ? 'next' : 'back';
   else if (depth(r) !== depth(was)) dir = depth(r) > depth(was) ? 'next' : 'back';
@@ -258,6 +264,7 @@ const ACT = {
   pickToday: (el) => { flush(); today.st.day = el.dataset.day; render(); },
   dayStep: (el) => { flush(); today.st.day = D.addDays(today.st.day || D.iso(), +el.dataset.n); render(); },
   planDay: () => rituals.planDay(),
+  focusShow: () => focus.show(),
   wrapDay: () => rituals.wrapDay(),
   rollOver: () => rituals.rollOver(),
   pickDay: (el) => { calendar.select(el.dataset.day); render(); $('.cell.sel')?.focus({ preventScroll: true }); },
@@ -610,7 +617,12 @@ document.addEventListener('input', (e) => {
   if (d.live) LIVE[d.live](e.target);
 });
 document.addEventListener('focusout', (e) => { if (e.target.dataset?.save) flush(e.target); setTimeout(() => { if (stale && !busyTyping()) render(); }, 0); });
-document.addEventListener('toggle', (e) => { if (e.target.id && e.target.tagName === 'DETAILS') e.target.open ? open.add(e.target.id) : open.delete(e.target.id); }, true);
+document.addEventListener('toggle', (e) => {
+  if (!e.target.id || e.target.tagName !== 'DETAILS') return;
+  e.target.open ? open.add(e.target.id) : open.delete(e.target.id);
+  // Today's folded sections stay the way you left them, also after the app is closed.
+  if (e.target.id.startsWith('f-')) store.local.set('folds', [...open].filter((x) => x.startsWith('f-')));
+}, true);
 document.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || $('#sheet').open) return;
   const t = e.target;
@@ -624,8 +636,8 @@ document.addEventListener('keydown', (e) => {
   if (t.matches?.('input, textarea, select')) return;
   if (e.key === 'n') { e.preventDefault(); ACT.quickAdd({ dataset: {} }); }
   if (e.key === '/' && ai.ready()) { e.preventDefault(); ACT.askClaude({ dataset: {} }); }
-  const i = '123456'.indexOf(e.key);
-  if (i >= 0) location.hash = '#/' + Object.keys(VIEWS)[i];
+  const i = '123'.indexOf(e.key);
+  if (i >= 0) location.hash = nav.querySelectorAll('a')[i].getAttribute('href');
 });
 
 // Only a field with something typed in it holds back a redraw; the focused field survives redraws anyway.

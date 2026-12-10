@@ -6,6 +6,7 @@ import { emojiOf } from '../emoji.js';
 import { taskRow } from '../editors.js';
 import { color, esc, icon } from '../ui.js';
 import { eventRows, jewishChips } from './today.js';
+import { switcher } from './plan.js';
 
 export const st = { ym: null, sel: null, mode: 'month' };
 export function select(day) { st.sel = day; st.ym = day.slice(0, 7); }
@@ -112,7 +113,7 @@ export function render() {
   const title = mode === 'month' ? D.monthYear(st.ym + '-01') : mode === 'week' ? weekTitle(wk) : mode === 'day' ? (/^(Today|Tomorrow|Yesterday)$/.test(D.friendly(st.sel, today)) ? D.friendly(st.sel, today) : D.weekday(st.sel)) : 'Upcoming';
   const sub = mode === 'month' ? hebMonths(st.ym) : mode === 'week' ? hebSpan(wk, D.addDays(wk, 6)) : mode === 'day' ? `${D.monthDay(st.sel)} · ${J.day(st.sel).full}` : '';
   const arrows = mode === 'list' ? '' : `<div class="tools"><button class="roundbtn" data-act="calMove" data-n="-1" aria-label="Previous ${mode}">${icon('left')}</button><button class="roundbtn" data-act="calMove" data-n="1" aria-label="Next ${mode}">${icon('right')}</button></div>`;
-  const head = `<header class="bar calhead"><div><h1>${esc(title)}</h1>${sub ? `<p class="hint" lang="he">${esc(sub)}</p>` : ''}</div>${arrows}</header>
+  const head = `${switcher('calendar')}<header class="bar calhead"><div><h1>${esc(title)}</h1>${sub ? `<p class="hint" lang="he">${esc(sub)}</p>` : ''}</div>${arrows}</header>
     <div class="calbar"><div class="seg" role="group" aria-label="View">${[['month', 'Month'], ['week', 'Week'], ['day', 'Day'], ['list', 'List']].map(([m, n]) => `<button data-act="calMode" data-mode="${m}" aria-pressed="${mode === m}">${n}</button>`).join('')}</div>${mode !== 'list' ? '<button class="plain" data-act="calToday">Today</button>' : ''}</div>`;
   if (mode === 'week') return head + grid(Array.from({ length: 7 }, (_, i) => D.addDays(wk, i)), today);
   if (mode === 'day') {

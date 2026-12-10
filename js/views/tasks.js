@@ -8,9 +8,10 @@ import * as files from '../files.js';
 import { glyph } from '../emoji.js';
 import { ready as aiReady } from '../ai.js';
 import * as M from '../model.js';
+import { switcher } from './plan.js';
 
 export const st = { tag: null };
-const head = (tab, extra = '') => `<header class="bar"><h1>Tasks</h1><div class="tools"><div class="seg" role="group" aria-label="View"><button data-act="go" data-to="#/tasks" aria-pressed="${tab === 'tasks'}">Tasks</button><button data-act="go" data-to="#/tasks/projects" aria-pressed="${tab === 'projects'}">Projects</button></div>${aiReady() ? '<button class="plain" data-act="askClaude">✨ Ask</button>' : ''}${extra}</div></header>`;
+const head = (tab, extra = '') => `${switcher(tab)}<header class="bar"><h1>${tab === 'projects' ? 'Projects' : 'Tasks'}</h1><div class="tools">${aiReady() ? '<button class="plain" data-act="askClaude">✨ Ask</button>' : ''}${extra}</div></header>`;
 export const tasksOf = (pid) => store.all('task').filter((t) => t.proj === pid);
 export const checklistsOf = (pid) => store.all('list').filter((l) => l.proj === pid).sort((a, b) => a.made - b.made);
 export const after = (main) => files.hydrate(main);
