@@ -116,7 +116,7 @@ function nowNext(day, today, P) {
   let nowHtml = '';
   if (day === today) {
     const live = x && x.at <= now && x.end && x.end > now ? x : null;
-    if (ft && !ft.done && (f.end || f.paused)) nowHtml = `<button class="nowrow" data-act="focusShow"><span class="lbl">Now · focusing</span><span class="nt" dir="auto">${esc(ft.title)}</span><span class="lbl">${f.paused ? 'Paused' : `until ${esc(D.time(hm(new Date(f.end))))}`}</span></button>`;
+    if (ft && !ft.done && (f.end || f.paused || f.run || f.up || f.acc)) nowHtml = `<button class="nowrow" data-act="focusShow"><span class="lbl">Now · focusing</span><span class="nt" dir="auto">${esc(ft.title)}</span><span class="lbl">${f.up ? 'Time is up' : f.end ? `until ${esc(D.time(hm(new Date(f.end))))}` : f.run ? 'Stopwatch running' : 'Paused'}</span></button>`;
     else if (live) { const it = live.e || live.t; nowHtml = `<button class="nowrow live" ${live.e ? `data-act="openEvent" data-id="${esc(live.e.id)}" data-day="${live.d}" ${live.e.occ ? `data-occ="${live.e.occ}"` : ''}` : `data-act="editTask" data-id="${esc(live.t.id)}"`}><span class="lbl">Now · until ${esc(D.time(hm(new Date(live.end))))}</span><span class="nt" dir="auto">${esc(it.title || 'Untitled')}</span></button>`; }
     else {
       const b = P.free.find((b) => b.s <= P.nowM + 5 && b.e > P.nowM);
@@ -146,7 +146,8 @@ function focusCard(day, today, P, top) {
   if (day !== today) return '';
   const freeMin = S.freeTotal(P.free);
   const todays = store.all('task').filter((t) => !t.done && t.date === today && !t.time);
-  const planned = todays.reduce((n, t) => n + M.leftOf(t).min, 0), guessed = todays.filter((t) => M.estOf(t).guess).length;
+  const H = M.history(store.all('task'));
+  const planned = todays.reduce((n, t) => n + M.planLen(t, H).min, 0), guessed = todays.filter((t) => M.planLen(t, H).guess).length;
   const over = planned - freeMin;
   const fit = `<li class="fit ${over > 0 ? 'late' : ''}" role="status">${freeMin ? `<b>${esc(span(freeMin))}</b> free${J.isRestDay(today) ? '' : ' to work'} today` : 'No free working time left today'}${planned ? ` · <b>${esc(span(planned))}</b> of tasks planned${guessed ? ` (${guessed} guessed)` : ''}` : ''}${over > 0 ? `. That is ${esc(span(over))} more than you have. <button class="plain inline" data-act="replan">See what fits</button>` : ''}</li>`;
   if (!top.length) return `<section class="card top3"><header><h2>Top 3</h2></header><ul class="rows">${fit}</ul><p class="empty">Nothing pressing. Star a task or give it a deadline and it shows up here.</p></section>`;

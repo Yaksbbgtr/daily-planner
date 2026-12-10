@@ -92,3 +92,30 @@ export function topTasks(tasks, today = D.iso(), n = 3) {
     .map((t) => [urgency(t, today), t]).filter(([s]) => s > 0)
     .sort((a, b) => b[0] - a[0] || (a[1].made || 0) - (b[1].made || 0)).slice(0, n).map(([, t]) => t);
 }
+
+// What past work says about estimates: finished tasks with focus time logged (spent).
+//   ratio  how much longer things take than you estimate (median spent/dur), once there are 5 such tasks
+//   guess  t -> a learned length for a task without one: like tasks in the same project, then with a shared tag,
+//          then everything, using the median time those took
+const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : null; };
+export function history(tasks) {
+  const done = tasks.filter((t) => t.done && (t.spent || 0) >= 5);
+  const withEst = done.filter((t) => t.dur > 0);
+  const r = withEst.length >= 5 ? median(withEst.map((t) => t.spent / t.dur)) : null;
+  const ratio = r ? Math.max(0.5, Math.min(3, Math.round(r * 100) / 100)) : null;
+  const guess = (t) => {
+    const like = (f) => { const xs = done.filter(f).map((x) => x.spent); return xs.length >= 2 ? median(xs) : null; };
+    return (t.proj && like((x) => x.proj === t.proj))
+      || (t.tags?.length && like((x) => x.tags?.some((g) => t.tags.includes(g))))
+      || (done.length >= 5 ? median(done.map((x) => x.spent)) : null);
+  };
+  return { ratio, guess, n: done.length };
+}
+// The length to plan with: your estimate, made longer when you usually run over (never shorter); or a learned guess.
+export function planLen(t, H) {
+  if (t.dur > 0) {
+    const left = leftOf(t).min;
+    return H?.ratio > 1.1 ? { min: Math.round((left * H.ratio) / 5) * 5, guess: false, stretched: H.ratio } : { min: left, guess: false };
+  }
+  return leftOf(t, H?.guess(t) ?? null);
+}

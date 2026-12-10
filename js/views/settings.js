@@ -62,6 +62,7 @@ export function render() {
     ${on ? `<button class="plain" data-act="mailSetup">${s.mailOn ? 'Add another Gmail account' : 'Set up email to tasks'}</button>` : '<p class="hint">Sign in with Google first (Sync, above).</p>'}</div></section>
   <section class="card"><header><h2>Phone widget</h2></header><div class="pad"><p>${s.widgetOn ? 'Your widget is set up. Making a new one gives that widget its own key; the old ones keep working.' : 'See today\'s schedule and tasks on your iPhone Home Screen or Lock Screen. It uses the free Scriptable app. Do this on your phone.'}</p>
     ${on ? `<button class="plain" data-act="widgetSetup">${s.widgetOn ? 'Set up another widget' : 'Set up the widget'}</button>` : '<p class="hint">Sign in with Google first (Sync, above).</p>'}</div></section>
+  ${shortcutsCard()}
   <section class="card"><header><h2>Backup</h2></header><div class="pad"><p>Everything in Daily Planner as one file. Restoring adds to what is here and keeps the newest version of each thing.</p><div class="links"><button class="plain" data-act="backup">Download backup</button><label class="plain filebtn">Restore backup<input type="file" accept=".json,application/json" data-change="restore"></label></div></div></section>
   <section class="card"><header><h2>App</h2></header><div class="pad"><p class="hint">Version ${esc(document.querySelector('meta[name=app-version]')?.content || '')}</p><div class="links"><button class="plain" data-act="forceUpdate">Get the latest version</button></div></div></section></div>`;
 }
@@ -89,6 +90,10 @@ function reminders(s, on) {
     <div class="row2"><label>Events <select data-change="remEv">${leads(ev)}</select></label><label>Tasks with a time <select data-change="remTask">${leads(tk)}</select></label></div>
     <label>Morning note (all-day things and to-dos) <select data-change="remDay">${opt('', 'Off', dy)}${['06:00', '06:30', '07:00', '07:30', '08:00', '08:30', '09:00', '10:00'].map((t) => opt(t, D.time(t), dy)).join('')}</select></label>
     <label>Tefillin (asks on Today; reminds if not done) <select data-change="remTf">${s.tfOff ? opt('off', 'Off, don’t ask', 'off') : opt('off', 'Off, don’t ask', '')}${[[10, '10 min before sunset'], [15, '15 min before sunset'], [30, '30 min before sunset'], [60, '1 hour before sunset'], [-1, 'Ask, but no reminder']].map(([v, n]) => opt(v, n, s.tfOff ? '' : s.remTf ?? R.DEFAULTS.remTf)).join('')}</select></label>
+    <label>Quiet hours (nothing rings) <select data-change="quiet">${[['', 'Off'], ['21:00-07:00', '9 PM – 7 AM'], ['22:00-07:00', '10 PM – 7 AM'], ['22:00-08:00', '10 PM – 8 AM'], ['23:00-07:00', '11 PM – 7 AM'], ['23:00-08:00', '11 PM – 8 AM'], ['00:00-08:00', '12 AM – 8 AM']].map(([v, n]) => opt(v, n, s.quietFrom && s.quietTo ? `${s.quietFrom}-${s.quietTo}` : '')).join('')}</select></label>
+    ${s.quietFrom ? `<label class="calrow"><span class="nm">Still ring for events in quiet hours</span><input type="checkbox" class="switch" data-change="quietEvents" ${s.quietEvents ? 'checked' : ''} aria-label="Still ring for events in quiet hours"></label>` : ''}
+    <label class="calrow"><span class="nm">Ring for tasks from Apple Reminders<span class="hint">Apple already alerts at their due time. On: this also rings at the time you planned to work on them.</span></span><input type="checkbox" class="switch" data-change="remRemTasks" ${s.remRemTasks !== false ? 'checked' : ''} aria-label="Ring for tasks from Apple Reminders"></label>
+    <p class="hint">Who rings for what: events and timed tasks in Daily Planner ring from here; Apple Calendar events ring from here too (set Apple Calendar’s own alerts to None if you get two); Apple Reminders ring at their due time from Apple.</p>
     ${!s.loc && !s.tfOff ? '<p class="hint">Set your location (Jewish calendar, below) so the tefillin reminder knows when sunset is.</p>' : ''}
     <p class="hint">Each task and event can have its own reminder too, in its Reminder setting.</p>
     ${soon.length ? `<p class="hint"><b>Coming up:</b> ${soon.map((x) => `${esc(when(x.at))} · ${esc(x.title)}`).join('; ')}</p>` : ''}</div></section>`;
@@ -118,4 +123,13 @@ function appleCard(s, a, on, cals) {
     ${sw('remApple', s.remApple, 'Remind me about Apple Calendar events too', 'Off by default, since Apple Calendar already alerts you.')}
     ${rem}
     ${on ? `<div class="links"><button class="plain" data-act="macKey">Make a new Mac key</button></div>` : ''}</div></section>`;
+}
+
+// Links for the Shortcuts app and Siri: an Open URLs action with one of these does that thing in the planner.
+function shortcutsCard() {
+  const base = location.origin + location.pathname;
+  const links = [['Add something (asks what)', '#/add'], ['Add, filled in', '#/add?text=Call%20mom%20tomorrow%206pm'], ['Replan the rest of today', '#/replan'], ['Open Today', '#/now']];
+  return `<section class="card"><header><h2>Shortcuts and Siri</h2></header><div class="pad"><p>In the Shortcuts app, make a shortcut with <b>Open URLs</b> and one of these. Name it (say, “Plan my day”) and Siri runs it. Nothing is saved without you tapping Add or Apply.</p>
+    <ul class="links col">${links.map(([n, h]) => `<li><span>${esc(n)}</span> <button class="plain" data-copylink="${esc(base + h)}">Copy link</button></li>`).join('')}</ul>
+    <p class="hint">Use a Text action with “Ask Each Time” and the add link to dictate: <code>${esc(base)}#/add?text=</code> then the text. A task’s own link (#/task/… and #/focus/…) opens it or starts focus on it; the phone widget uses these.</p></div></section>`;
 }

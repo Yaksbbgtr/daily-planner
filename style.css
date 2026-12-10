@@ -797,3 +797,9 @@ details.fold > .card > header h2 { display: none; }
 .replan .warnrow { color: var(--late); }
 .replan .warnmark { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--late); color: #000; font-weight: 800; flex: none; }
 .top3 li.fit { display: block; }
+#focus .fest { margin: -8px 0 0; color: var(--soft); font-weight: 650; font-variant-numeric: tabular-nums; }
+#focus .fest.late { color: var(--late); }
+#focus.up .left { font-size: clamp(36px, 11vw, 52px); color: var(--accent); }
+#focus [hidden] { display: none !important; }
+.links.col { display: grid; gap: 6px; padding: 0; margin: 8px 0; list-style: none; }
+.links.col li { display: flex; justify-content: space-between; align-items: center; gap: 10px; }

@@ -73,7 +73,7 @@ const fail = (form, msg) => { const e = $('.err', form); e.textContent = msg; e.
 const ERR = '<p class="err" role="alert" hidden></p>';
 
 /* ---------- quick add ---------- */
-export function quickAdd({ kind = null, date = null, time = null } = {}) {
+export function quickAdd({ kind = null, date = null, time = null, text = '' } = {}) {
   let picked = kind;
   sheet('Add', `<input id="qa" name="text" autofocus autocomplete="off" enterkeyhint="done" placeholder="Dentist tomorrow 3pm" aria-label="What to add">
     <div class="seg" role="group" aria-label="Type">${[['task', 'Task'], ['event', 'Event'], ['note', 'Note']].map(([k, t]) => `<button type="button" data-kind="${k}">${t}</button>`).join('')}</div>
@@ -94,6 +94,7 @@ export function quickAdd({ kind = null, date = null, time = null } = {}) {
         $('.err', form).hidden = true;
       };
       form.text.oninput = upd;
+      if (text) { form.text.value = String(text).slice(0, 500); upd(); }
       form.querySelectorAll('[data-kind]').forEach((b) => { b.onclick = () => { picked = b.dataset.kind; upd(); form.text.focus(); }; });
       const more = document.createElement('button');
       more.type = 'button'; more.className = 'plain more'; more.textContent = 'More options';

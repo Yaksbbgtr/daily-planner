@@ -92,6 +92,8 @@ function header(w, now, big) {
   text(row, now.toLocaleDateString('en-US', { month: 'long', day: 'numeric' }), new Font('Georgia', big ? 24 : 20), INK);
   const h = hebrew(now);
   if (h && big) { row.addSpacer(); text(row, h, Font.systemFont(11), SOFT); }
+  // Medium and large: a + that opens Add.
+  if (big) { row.addSpacer(8); const plus = row.addImage(SFSymbol.named('plus.circle.fill').image); plus.imageSize = new Size(22, 22); plus.tintColor = INK; plus.url = APP + '#/add'; }
 }
 function eventRow(w, e, size = 13) {
   const row = w.addStack(); row.centerAlignContent(); row.spacing = 6;
@@ -100,8 +102,10 @@ function eventRow(w, e, size = 13) {
   row.addSpacer();
   text(row, e.time ? clock(e.time) : 'All day', Font.systemFont(size - 2), SOFT);
 }
+// In medium and large widgets each task opens itself.
 function taskRow(w, t, day, size = 13) {
   const row = w.addStack(); row.centerAlignContent(); row.spacing = 6;
+  if (t.id) row.url = APP + '#/task/' + encodeURIComponent(t.id);
   const dot = row.addImage(SFSymbol.named(t.star ? 'star' : 'circle').image); dot.imageSize = new Size(size - 2, size - 2); dot.tintColor = t.date < day ? new Color('#ff6b6b') : SOFT;
   text(row, t.title, Font.systemFont(size), INK);
 }

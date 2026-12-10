@@ -227,9 +227,25 @@ user (deploy, permissions, real devices)
   - Browser: Replan after the morning plan places work inside today's free time and before the Shabbos prep
     cutoff, leaves appointments untouched, and Undo restores everything.
 
-### Phase 4 — Execution
-- ⬜ Focus mode: stopwatch and countdown, Extend, estimate vs actual, learned estimates
-- ⬜ Shortcuts links and widget improvements, notification ownership and quiet hours
+### Phase 4 — Execution (done 2026-12-10)
+- ✅ **Focus mode** (`js/focus.js`): countdown or Stopwatch; the countdown starts at what is left of the estimate.
+  +5 and +15 minutes while it runs. When time is up it does not just stop: it logs the time and asks Done, +5,
+  +15 or Stop, even if the app was closed when it ran out. "Estimate 1h · so far 1h 10m" turns red when you go over.
+  Each run's minutes are added to the task's `spent`.
+- ✅ **Learned estimates** (`model.history`, `model.planLen`): from finished tasks with focus time. Once 5 of them
+  had estimates, the median of actual divided by estimate stretches plans for tasks you estimate (never
+  shortening them). Tasks with no estimate get a guess from like tasks: same project, then a shared tag, then all.
+  Replan and Today's fit line use these numbers and say why ("since you usually need 1.5× your estimate").
+- ✅ **Links** (`app.js` LINKS): `#/add?text=…` (filled in, saved only on Add), `#/task/<id>`, `#/focus/<id>`,
+  `#/replan`, `#/now`. Settings > Shortcuts and Siri has copy buttons and how to set them up with Open URLs. Task
+  reminders open their task.
+- ✅ **Widget**: medium and large widgets have a + that opens Add, and tapping a task opens it. Existing widgets
+  need setting up again (Settings > Phone widget) to get this.
+- ✅ **Notification ownership and quiet hours** (`js/reminders.js`, shared by the cloud `remind` job):
+  - Quiet hours: nothing rings inside them, with an option to still ring for events.
+  - "Ring for tasks from Apple Reminders": Apple already alerts at their due time; switch this off to keep just
+    Apple's alert.
+  - Settings spells out who rings for what.
 
 ### Phase 5 — Refinement
 - ⬜ Gmail review inbox, deadlines pulled out of emails, thread deduplication

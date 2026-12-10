@@ -503,23 +503,44 @@ const srv = http.createServer((q, r) => {
   await mac.click('#sheet [data-focus]');
   await mac.waitForSelector('#focus');
   const fid = await mac.evaluate(() => JSON.parse(localStorage.getItem('planner.focus')).task);
-  await mac.click('#focus [data-len="5"]'); await mac.click('#focus [data-f=go]');
+  await mac.click('#focus [data-len="15"]'); await mac.click('#focus [data-f=go]');
   await mac.clock.runFor(60000);
-  assert.match(await mac.textContent('#focus .left'), /^4:0\d$/);
-  // focus time counts toward the task's percentage (no length set: the 5 minute timer is the whole)
-  assert.match(await mac.textContent('#focus [data-ptext]'), /^2\d% done · 1 min focused$/);
+  assert.match(await mac.textContent('#focus .left'), /^14:0\d$/);
+  // focus time counts toward the task's percentage (no length set: the 15 minute timer is the whole), and the
+  // estimate line says what it has taken so far
+  assert.match(await mac.textContent('#focus [data-ptext]'), /^[67]% done$/);
+  assert.match(await mac.textContent('#focus [data-est]'), /1 min so far/);
   await mac.screenshot({ path: shots + '/focus.png' });
   await mac.click('#focus [data-f=go]'); // pause logs it
   const after = await mac.evaluate((id) => import('./js/store.js').then((s) => s.get(id)), fid);
-  assert.ok(after.prog >= 19 && after.prog <= 21 && after.spent >= 0.9, JSON.stringify(after));
+  assert.ok(after.prog >= 6 && after.prog <= 7 && after.spent >= 0.9, JSON.stringify(after));
   // set it by hand
   await mac.locator('#focus [data-plog]').fill('60');
   assert.equal((await mac.evaluate((id) => import('./js/store.js').then((s) => s.get(id)), fid)).prog, 60);
   await mac.click('#focus [data-f=go]');
+  // more time while it runs
+  await mac.click('#focus [data-more="5"]');
   await mac.click('#focus [data-f=hide]');
   await mac.waitForSelector('#focuspill');
-  await mac.clock.runFor(5 * 60000);
-  await mac.waitForFunction(() => /Time is up.*100% done/.test(document.querySelector('#toast')?.textContent));
+  await mac.clock.runFor(19 * 60000);
+  // time is up: it asks instead of stopping, and the time is on the task
+  await mac.waitForFunction(() => /Time is up/.test(document.querySelector('#toast')?.textContent));
+  await mac.click('#toast button'); await mac.waitForSelector('#focus.up');
+  await mac.click('#focus [data-more="5"]'); await mac.clock.runFor(60000);
+  assert.match(await mac.textContent('#focus .left'), /^4:0\d$/);
+  await mac.click('#focus [data-f=stop]');
+  assert.ok((await mac.evaluate((id) => import('./js/store.js').then((s) => s.get(id)), fid)).spent >= 20);
+  // the stopwatch counts up and logs the same way
+  await mac.evaluate((id) => import('./js/focus.js').then((m) => m.start(id)), fid); await mac.waitForSelector('#focus');
+  await mac.click('#focus [data-len="watch"]'); await mac.click('#focus [data-f=go]');
+  await mac.clock.runFor(125000);
+  assert.match(await mac.textContent('#focus .left'), /^2:0\d$/);
+  const sp0 = (await mac.evaluate((id) => import('./js/store.js').then((s) => s.get(id)), fid)).spent;
+  await mac.click('#focus [data-f=stop]');
+  const sp1 = (await mac.evaluate((id) => import('./js/store.js').then((s) => s.get(id)), fid)).spent;
+  assert.ok(sp1 - sp0 >= 2, `stopwatch logged ${sp1 - sp0}`);
+  await mac.evaluate((id) => import('./js/store.js').then((s) => s.change(() => s.put({ ...s.get(id), prog: 100 }))), fid);
+  await mac.evaluate(() => { location.hash = '#/tasks'; }); await mac.waitForTimeout(100);
   assert.match(await mac.textContent(`.task:has([data-id="${fid}"]) .meta`), /100% done/);
   // log time yourself in the task: an hour-long task, 30 minutes worked
   await mac.evaluate((id) => import('./js/store.js').then((s) => s.change(() => s.put({ ...s.get(id), prog: 10, dur: 60 }))), fid);
@@ -529,6 +550,23 @@ const srv = http.createServer((q, r) => {
   await mac.click('#sheet [type=submit]');
   const logged = await mac.evaluate((id) => import('./js/store.js').then((s) => s.get(id)), fid);
   assert.equal(logged.prog, 60); assert.ok(logged.spent >= 34, JSON.stringify(logged));
+  // links for Shortcuts and the widget: Add filled in (not saved until Add), a task, focus
+  await mac.evaluate(() => { location.hash = '#/add?text=Call%20the%20bank%20tomorrow%203pm'; });
+  await mac.waitForSelector('#sheet #qa');
+  assert.equal(await mac.inputValue('#sheet #qa'), 'Call the bank tomorrow 3pm');
+  assert.match(await mac.textContent('#sheet .preview'), /3:00/);
+  assert.equal(await mac.evaluate(() => location.hash), '#/today');
+  await mac.click('#sheet [data-close]'); await mac.waitForFunction(() => !document.querySelector('#sheet')?.open);
+  await mac.evaluate((id) => { location.hash = '#/task/' + id; }, fid);
+  await mac.waitForSelector('#sheet [data-focus]'); await mac.click('#sheet [data-close]'); await mac.waitForFunction(() => !document.querySelector('#sheet')?.open);
+  await mac.evaluate(() => { location.hash = '#/task/nope'; }); await mac.waitForTimeout(150);
+  assert.equal(await mac.evaluate(() => !!document.querySelector('#sheet')?.open), false, 'an unknown task opens nothing');
+  // quiet hours in Settings
+  await mac.evaluate(() => { location.hash = '#/settings'; });
+  await mac.selectOption('[data-change=quiet]', '22:00-07:00');
+  assert.deepEqual(await mac.evaluate(() => import('./js/store.js').then((s) => [s.settings().quietFrom, s.settings().quietTo])), ['22:00', '07:00']);
+  await mac.waitForSelector('[data-change=quietEvents]');
+  assert.ok(await mac.locator('[data-copylink]').count() >= 3);
   // offline through the service worker
   const c = await b.newContext(); const off = await c.newPage(); await off.goto(url);
   await off.evaluate(() => navigator.serviceWorker.ready); await off.reload(); await off.waitForSelector('.hero');

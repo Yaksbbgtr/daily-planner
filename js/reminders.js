@@ -36,16 +36,27 @@ export function due({ recs, apple = null, tz, from, to }) {
   const s = { ...DEFAULTS, ...Object.fromEntries(Object.entries(settings).filter(([k, v]) => k in DEFAULTS && v !== undefined && v !== null)) };
   const hide = settings.hideCals || [];
   const out = [];
-  const push = (key, at, title, body, tag) => { if (at > from && at <= to) out.push({ key, at, title, body, tag: tag || key, url: './#/today' }); };
+  // Quiet hours (quietFrom-quietTo on the owner's clock, e.g. 22:00-07:00): nothing rings inside them, except
+  // events when quietEvents is on.
+  const qf = /^\d\d:\d\d$/.test(settings.quietFrom || '') ? settings.quietFrom : null, qt = /^\d\d:\d\d$/.test(settings.quietTo || '') ? settings.quietTo : null;
+  const quiet = (at, kind) => {
+    if (!qf || !qt || qf === qt || (kind === 'event' && settings.quietEvents)) return false;
+    const o = parts(at, tz), t = `${o.hour}:${o.minute}`;
+    return qf < qt ? t >= qf && t < qt : t >= qf || t < qt;
+  };
+  const push = (key, at, title, body, tag, kind = 'other', url = './#/today') => { if (at > from && at <= to && !quiet(at, kind)) out.push({ key, at, title, body, tag: tag || key, url }); };
   const first = localDay(from - 2 * 864e5, tz), last = localDay(to + 2 * 864e5, tz);
   const days = [];
   for (let d = first; d <= last && days.length < 10; d = addDays(d, 1)) days.push(d);
   const live = recs.filter((r) => !r.del);
   for (const t of live) {
     if (t.k !== 'task' || t.done || !t.date || !t.time) continue;
+    // Tasks from Apple Reminders: Apple alerts at their due time; the planner rings for the planned work time
+    // unless remRemTasks is off.
+    if (t.src === 'rem' && settings.remRemTasks === false) continue;
     const m = lead(t, s.remTask);
     if (m === null) continue;
-    push(`t:${t.id}:${t.date}T${t.time}:${m}`, epoch(t.date, t.time, tz) - m * 60000, t.title || 'Task', `${before(m)} · ${clock(t.time)}`);
+    push(`t:${t.id}:${t.date}T${t.time}:${m}`, epoch(t.date, t.time, tz) - m * 60000, t.title || 'Task', `${before(m)} · ${clock(t.time)}`, null, 'task', `./#/task/${encodeURIComponent(t.id)}`);
   }
   for (const e of live) {
     if (e.k !== 'event' || !e.time || !e.date) continue;
@@ -53,7 +64,7 @@ export function due({ recs, apple = null, tz, from, to }) {
     if (m === null) continue;
     for (const d of days) {
       if (occurrence(e, d) !== d) continue;
-      push(`e:${e.id}:${d}:${m}`, epoch(d, e.time, tz) - m * 60000, e.title || 'Event', [`${before(m)} · ${clock(e.time)}${e.end ? ' – ' + clock(e.end) : ''}`, e.loc].filter(Boolean).join(' · '));
+      push(`e:${e.id}:${d}:${m}`, epoch(d, e.time, tz) - m * 60000, e.title || 'Event', [`${before(m)} · ${clock(e.time)}${e.end ? ' – ' + clock(e.end) : ''}`, e.loc].filter(Boolean).join(' · '), null, 'event');
     }
   }
   // Apple Calendar already alerts for its own events, so the planner only does too if asked (remApple).
@@ -62,7 +73,7 @@ export function due({ recs, apple = null, tz, from, to }) {
     if (!e.s || hide.includes(e.cal) || m === null) continue;
     const at = e.s * 1000;
     const hm = (ms) => { const o = parts(ms, tz); return `${o.hour}:${o.minute}`; };
-    push(`a:${e.id}:${m}`, at - m * 60000, e.t || 'Event', [`${before(m)} · ${clock(hm(at))}`, e.loc].filter(Boolean).join(' · '));
+    push(`a:${e.id}:${m}`, at - m * 60000, e.t || 'Event', [`${before(m)} · ${clock(hm(at))}`, e.loc].filter(Boolean).join(' · '), null, 'event');
   }
   // One note in the morning for the day's things without a time.
   if (/^\d\d:\d\d$/.test(s.remDay || '')) {

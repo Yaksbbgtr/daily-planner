@@ -32,14 +32,16 @@ export function proposals(today = D.iso(), now = new Date()) {
   const W = S.workOf(store.settings());
   // Past its deadline: still as soon as possible; its deadline is not changed.
   const due = (t) => { const d = M.dueOf(t); return d && d < today ? today : d; };
-  const out = S.placeTasks({ tasks, free, est: (t) => M.leftOf(t).min, dueOf: due, rank: (t) => M.urgency(t, today), buffer: W.buffer, minBlock: W.minBlock });
+  // Lengths learned from finished work: longer when you usually run over, a guess from like tasks when unset.
+  const H = M.history(store.all('task')), len = (t) => M.planLen(t, H);
+  const out = S.placeTasks({ tasks, free, est: (t) => len(t).min, dueOf: due, rank: (t) => M.urgency(t, today), buffer: W.buffer, minBlock: W.minBlock });
   const byId = Object.fromEntries(tasks.map((t) => [t.id, t]));
   const rows = [];
   for (const m of out.moves) {
     const t = byId[m.id];
     if (t.date === m.date && t.time === m.time) continue;
     const later = m.date > today && t.date === today;
-    rows.push({ kind: 'move', t, ...m, on: true, text: `${t.title}: ${m.date === today ? 'today' : D.friendly(m.date, today)} at ${D.time(m.time)} (${M.estOf(t).guess ? 'about ' : ''}${span(m.min)})${later ? ', since today is full' : ''}` });
+    rows.push({ kind: 'move', t, ...m, on: true, text: `${t.title}: ${m.date === today ? 'today' : D.friendly(m.date, today)} at ${D.time(m.time)} (${len(t).guess ? 'about ' : ''}${span(m.min)}${len(t).stretched ? `, since you usually need ${len(t).stretched}× your estimate` : ''})${later ? ', since today is full' : ''}` });
   }
   const sess = {};
   for (const x of out.sessions) (sess[x.id] ||= []).push(x);

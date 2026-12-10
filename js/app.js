@@ -201,7 +201,27 @@ function turn(swap, dir) {
   const vt = document.startViewTransition(swap);
   vt.finished.finally(() => { if (root.dataset.turn === dir) delete root.dataset.turn; });
 }
+// Links that do something, for Shortcuts, Siri and the widget (the app opens on Today, then does it):
+//   #/add?text=Call%20mom%20tomorrow   the Add sheet, filled in (nothing is saved until you tap Add)
+//   #/task/<id>   that task      #/focus/<id>   focus on it      #/replan   Replan      #/now   Today
+const LINKS = {
+  add: (p, q) => E.quickAdd({ text: q.get('text') || '', kind: ['task', 'event', 'note'].includes(q.get('kind')) ? q.get('kind') : null }),
+  task: (p) => { const t = store.get(p[1]); if (t?.k === 'task') E.editTask(t); },
+  focus: (p) => { const t = store.get(p[1]); if (t?.k === 'task' && !t.done) focus.start(t.id); },
+  replan: () => replan.open(),
+  now: () => {},
+};
+function deepLink() {
+  const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?');
+  const p = path.split('/').map((x) => { try { return decodeURIComponent(x); } catch { return ''; } });
+  if (!Object.hasOwn(LINKS, p[0])) return false;
+  history.replaceState(null, '', location.pathname + location.search + '#/today');
+  go();
+  setTimeout(() => LINKS[p[0]](p, new URLSearchParams(query)), 60);
+  return true;
+}
 function go() {
+  if (deepLink()) return;
   flush();
   const r = readRoute();
   // Plan remembers which of its three screens was open.
@@ -512,6 +532,9 @@ const CHANGE = {
   remEv: (el) => store.setSettings({ remEv: +el.value }),
   remTask: (el) => store.setSettings({ remTask: +el.value }),
   remDay: (el) => store.setSettings({ remDay: el.value }),
+  quiet: (el) => { const [a, b] = el.value ? el.value.split('-') : [null, null]; store.setSettings({ quietFrom: a, quietTo: b }); },
+  quietEvents: (el) => store.setSettings({ quietEvents: el.checked }),
+  remRemTasks: (el) => store.setSettings({ remRemTasks: el.checked }),
   remTf: (el) => { if (el.value === 'off') store.setSettings({ tfOff: true }); else store.setSettings({ tfOff: false, remTf: +el.value }); planTefillin(); },
   city: (el) => { if (el.value !== 'keep') store.setSettings({ loc: el.value ? J.cityLoc(el.value) : null }); },
   candles: (el) => store.setSettings({ candles: +el.value }),
@@ -734,3 +757,10 @@ sync.init();
 focus.resume();
 navigator.storage?.persist?.().catch(() => {});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// Copy buttons for links (Settings > Shortcuts and Siri).
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-copylink]');
+  if (!b) return;
+  try { await navigator.clipboard.writeText(b.dataset.copylink); b.textContent = 'Copied'; } catch { toast(b.dataset.copylink); }
+});

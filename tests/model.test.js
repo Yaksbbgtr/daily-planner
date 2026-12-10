@@ -107,3 +107,19 @@ test('what to do now: the most pressing task that fits, with a reason', async ()
   assert.match(r.reason, /due today.*before Dentist/);
   assert.equal(S.pickNow({ tasks, urgency: (t) => M.urgency(t, T), est: (t) => t.dur, dueOf: M.dueOf, today: T, minsFree: 5 }).fits, false);
 });
+
+test('estimates learn from finished work', () => {
+  const done = (o) => ({ k: 'task', done: 1, ...o });
+  const tasks = [
+    done({ dur: 30, spent: 45, proj: 'p' }), done({ dur: 60, spent: 90, proj: 'p' }), done({ dur: 20, spent: 30 }),
+    done({ dur: 40, spent: 60, tags: ['school'] }), done({ dur: 10, spent: 15, tags: ['school'] }), done({ spent: 2 }),
+  ];
+  const H = M.history(tasks);
+  assert.equal(H.ratio, 1.5, 'you take about 1.5x your estimates');
+  assert.deepEqual(M.planLen({ dur: 40 }, H), { min: 60, guess: false, stretched: 1.5 });
+  assert.equal(M.planLen({ proj: 'p' }, H).min, 68, 'like tasks in the project took 45 and 90');
+  assert.equal(M.planLen({ tags: ['school'] }, H).min, 38);
+  assert.equal(M.planLen({}, H).min, 45, 'median of everything');
+  assert.equal(M.planLen({ dur: 40 }, M.history([])).min, 40, 'no history: as estimated');
+  assert.equal(M.planLen({}, M.history([])).guess, true);
+});

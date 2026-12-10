@@ -228,3 +228,18 @@ test('quick add and Claude: “for Tuesdays and Thursdays” repeats weekly on t
   assert.equal(ai.cleanRepeat({ f: 'hourly' }), null);
   assert.equal(ai.firstDay('2026-12-09', { f: 'weekly', days: [2, 4] }), '2026-12-10');
 });
+
+test('quiet hours hold reminders back, and each kind can be left to Apple', async () => {
+  const Rm = await import('../js/reminders.js');
+  const tz = 'America/New_York', at = (d, t) => Rm.epoch(d, t, tz);
+  const recs = (s) => [{ id: 'settings', k: 'settings', remDay: '', ...s },
+    { id: 'late', k: 'task', title: 'Late task', date: '2026-11-24', time: '23:00' },
+    { id: 'rem', k: 'task', src: 'rem', title: 'From Reminders', date: '2026-11-24', time: '12:00' },
+    { id: 'ev', k: 'event', title: 'Late class', date: '2026-11-24', time: '22:30', rem: 0 }];
+  const titles = (s) => Rm.due({ recs: recs(s), tz, from: at('2026-11-24', '00:00'), to: at('2026-11-25', '00:00') }).map((x) => x.title);
+  assert.deepEqual(titles({}), ['From Reminders', 'Late class', 'Late task']);
+  assert.deepEqual(titles({ quietFrom: '22:00', quietTo: '07:00' }), ['From Reminders']);
+  assert.deepEqual(titles({ quietFrom: '22:00', quietTo: '07:00', quietEvents: true }), ['From Reminders', 'Late class']);
+  assert.deepEqual(titles({ remRemTasks: false }), ['Late class', 'Late task']);
+  assert.match(Rm.due({ recs: recs({}), tz, from: at('2026-11-24', '00:00'), to: at('2026-11-25', '00:00') })[0].url, /#\/task\/rem$/);
+});
