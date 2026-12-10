@@ -1,0 +1,72 @@
+// What a task means, in one place. A task's deadline (due) is not the same as when you plan to work on it
+// (date/time): moving a work session never moves the deadline.
+//
+// Tasks saved before deadlines existed had one `date` that meant both, so for them the date counts as the deadline
+// until they are next moved; moving writes `due` explicitly first. No bulk migration is needed.
+import * as D from './dates.js';
+import { nextAfter } from './recur.js';
+
+export const dueOf = (t) => (t ? (Object.hasOwn(t, 'due') ? t.due || null : t.date || null) : null);
+export const fixDue = (t) => ({ ...t, due: dueOf(t) });
+
+// Where a task came from: '' (made here), 'rem' (Apple Reminders), 'mail' (Gmail).
+export const srcOf = (t) => (t.src === 'rem' ? 'rem' : t.mail ? 'mail' : '');
+
+// Priority 0-3 (none, low, medium, high). A starred task counts as high.
+export const prioOf = (t) => Math.max(t.star ? 3 : 0, Number.isInteger(t.prio) ? Math.max(0, Math.min(3, t.prio)) : 0);
+
+// How long a task takes: what you set, or a learned or default guess that says it is one.
+export const DEFAULT_EST = 30;
+export function estOf(t, learned = null) {
+  if (Number.isFinite(t.dur) && t.dur > 0) return { min: t.dur, guess: false };
+  if (Number.isFinite(learned) && learned > 0) return { min: Math.round(learned), guess: true, learned: true };
+  return { min: DEFAULT_EST, guess: true };
+}
+// What is left of it, given the progress logged so far (never less than 5 minutes for an open task).
+export function leftOf(t, learned = null) {
+  const e = estOf(t, learned);
+  const done = Math.max(0, Math.min(100, t.prog || 0));
+  return { ...e, min: Math.max(5, Math.round(e.min * (1 - done / 100))) };
+}
+
+// Moving the planned work time keeps the deadline.
+export const moveTo = (t, date, time = null) => ({ ...fixDue(t), date: date || null, time: date ? time || null : null });
+// "Later": no planned work day, but still the same deadline.
+export const unschedule = (t) => ({ ...fixDue(t), date: null, time: null });
+
+export const isLate = (t, today = D.iso()) => !t.done && !!dueOf(t) && dueOf(t) < today;
+// Planned for a day that has passed, but its deadline (if any) has not.
+export const isLeftover = (t, today = D.iso()) => !t.done && !!t.date && t.date < today && !isLate(t, today);
+
+// The records to write when a task is finished. A repeating task made here rolls forward to its next day (a copy is
+// kept as done); an Apple Reminders task is only marked done, since Apple moves its repeats itself.
+export function completeRecs(t, { now = Date.now(), today = D.iso(), uid }) {
+  if (!t || t.done) return { recs: [], next: null };
+  if (t.src !== 'rem' && t.rule) {
+    const from = t.date || dueOf(t) || today;
+    const next = nextAfter(from, t.rule, from > today ? from : today);
+    if (next) {
+      const shift = (d) => (d ? D.addDays(next, D.diffDays(from, d)) : d);
+      const done = { ...fixDue(t), id: uid(), rule: null, done: now };
+      // The deadline moves with the repeat by the same number of days it was from the work day.
+      const again = { ...fixDue(t), date: t.date ? next : null, due: dueOf(t) ? shift(dueOf(t)) : null, prog: 0, spent: 0, done: null, checklist: (t.checklist || []).map((x) => ({ ...x, on: false })) };
+      if (!t.date) again.due = next;
+      return { recs: [done, again], next };
+    }
+  }
+  return { recs: [{ ...fixDue(t), done: now }], next: null };
+}
+export const reopen = (t) => ({ ...t, done: null });
+
+// What a task row says about when: the deadline (and whether it has passed) and the planned day. Tasks from
+// before deadlines existed just show their date, as they always did.
+export function whenText(t, today = D.iso(), { showDate = true } = {}) {
+  const due = dueOf(t), bits = [];
+  if (!Object.hasOwn(t, 'due')) {
+    if (showDate && t.date) bits.push({ text: D.friendly(t.date, today), late: isLate(t, today) });
+    return bits;
+  }
+  if (due) bits.push({ text: due === today ? 'Due today' : `Due ${D.friendly(due, today)}`, late: isLate(t, today), due: true });
+  if (showDate && t.date && t.date !== due) bits.push({ text: t.date === today ? 'Working on it today' : `Work on ${D.friendly(t.date, today)}`, late: false });
+  return bits;
+}

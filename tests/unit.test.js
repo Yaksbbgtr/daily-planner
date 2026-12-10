@@ -130,7 +130,7 @@ test('reminders ring at the right moment in the owner\'s time zone', async () =>
   assert.equal(new Date(Rm.epoch('2026-07-01', '09:00', tz)).toISOString(), '2026-07-01T13:00:00.000Z');
   assert.equal(new Date(Rm.epoch('2026-11-24', '09:00', 'Asia/Jerusalem')).toISOString(), '2026-11-24T07:00:00.000Z');
   const recs = [
-    { id: 'settings', k: 'settings', remEv: 15 },
+    { id: 'settings', k: 'settings', remEv: 15, remApple: true },
     { id: 't1', k: 'task', title: 'Call bank', date: '2026-11-24', time: '14:00', done: null },
     { id: 't2', k: 'task', title: 'Groceries', date: '2026-11-24', done: null },
     { id: 't3', k: 'task', title: 'Done already', date: '2026-11-24', time: '15:00', done: 5 },
@@ -150,6 +150,9 @@ test('reminders ring at the right moment in the owner\'s time zone', async () =>
   const next = Rm.due({ recs, tz, from: at('2026-12-01', '20:00'), to: at('2026-12-01', '20:30') });
   assert.deepEqual(next.map((x) => x.key), ['e:e1:2026-12-01:15']);
   assert.deepEqual(Rm.due({ recs: [{ id: 'settings', k: 'settings', remEv: -1, remDay: '' }, ...recs.slice(1)], tz, from: at('2026-11-24', '00:00'), to: at('2026-11-25', '00:00') }).map((x) => x.title), ['Call bank', 'Early']);
+  // Apple Calendar alerts for its own events: by default the planner does not ring for them too.
+  recs[0].remApple = false;
+  assert.ok(!Rm.due({ recs, apple, tz, from: at('2026-11-24', '00:00'), to: at('2026-11-25', '00:00') }).some((x) => x.title === 'Lunch'));
 });
 
 test('tefillin reminder before sunset unless done', async () => {
@@ -178,4 +181,19 @@ test('what Claude sends back is checked before it is added', async () => {
     { kind: 'task', title: 'Call mom', date: '2026-11-27', time: null, end: null, star: false, tags: [], notes: '' },
   ]);
   assert.deepEqual(clean(null), []);
+});
+
+test('quick add: deadlines and how long things take', () => {
+  const p = (s) => parse(s, '2026-12-10');
+  let x = p('Essay by Thursday, probably takes an hour');
+  assert.deepEqual([x.title, x.due, x.date, x.dur, x.kind], ['Essay', '2026-12-10', null, 60, 'task']);
+  x = p('Read ch 3 due Friday ~45 min');
+  assert.deepEqual([x.title, x.due, x.dur], ['Read ch 3', '2026-12-11', 45]);
+  x = p('Report due by 5pm friday');
+  assert.deepEqual([x.due, x.dueTime, x.time, x.kind], ['2026-12-11', '17:00', null, 'task']);
+  x = p('Gym 7pm for 2 hours');
+  assert.deepEqual([x.time, x.defaultEnd, x.kind], ['19:00', '21:00', 'event']);
+  assert.equal(p('Stand by me').title, 'Stand by me');
+  assert.equal(p('Buy 2 m rope').dur, null);
+  assert.equal(p('Plan trip takes half an hour').dur, 30);
 });

@@ -4,8 +4,22 @@ import * as D from './dates.js';
 import * as store from './store.js';
 import * as J from './jewish.js';
 import { eventsOn } from './agenda.js';
+import * as M from './model.js';
 
-export const ready = () => !!sync.client();
+// Claude is offered only once the function has answered that it works (signed in, allowed, and Anthropic accepts
+// the key). The answer is remembered for 6 hours; probe() asks again in the background.
+const HEALTH_MS = 6 * 3600e3;
+export const ready = () => { const h = store.local.get('ai.ok'); return !!sync.client() && !!h?.ok && Date.now() - h.at < HEALTH_MS; };
+// A failed check is asked again after 5 minutes (it may only have been offline).
+const fresh = (h) => h && Date.now() - h.at < (h.ok ? HEALTH_MS : 5 * 60000);
+let probing = null;
+export function probe(force = false) {
+  const h = store.local.get('ai.ok');
+  if (!sync.client() || probing || (!force && fresh(h))) return probing || Promise.resolve(ready());
+  probing = check().then(() => true, (e) => { store.local.set('ai.err', e.message); return false; })
+    .then((ok) => { store.local.set('ai.ok', { ok, at: Date.now() }); probing = null; return ok; });
+  return probing;
+}
 
 const mins = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 const pad = (n) => String(n).padStart(2, '0');
@@ -48,7 +62,7 @@ export async function assist(text, { history = [], focus = null } = {}) {
 
 // What Claude sees: open tasks, the next two weeks of events, projects, rest days, and what you have open.
 export function context(focus = null, today = D.iso()) {
-  const short = (t) => ({ id: t.id, title: t.title, date: t.date || null, time: t.time || null, dur: t.dur || null, star: !!t.star || undefined, proj: t.proj || undefined, tags: t.tags?.length ? t.tags : undefined, steps: t.checklist?.length ? t.checklist.map((x) => (x.on ? '✓ ' : '') + x.t) : undefined, repeats: t.rule ? true : undefined, progress: t.prog || undefined });
+  const short = (t) => ({ id: t.id, title: t.title, due: M.dueOf(t) || undefined, date: t.date || null, time: t.time || null, dur: t.dur || null, durIsGuess: t.dur ? undefined : true, prio: M.prioOf(t) || undefined, fromApple: t.src === 'rem' || undefined, star: !!t.star || undefined, proj: t.proj || undefined, tags: t.tags?.length ? t.tags : undefined, steps: t.checklist?.length ? t.checklist.map((x) => (x.on ? '✓ ' : '') + x.t) : undefined, repeats: t.rule ? true : undefined, progress: t.prog || undefined });
   const tasks = store.all('task').filter((t) => !t.done).sort((a, b) => (a.date || '9').localeCompare(b.date || '9')).slice(0, 300).map(short);
   const doneToday = store.all('task').filter((t) => t.done && D.iso(new Date(t.done)) === today).map((t) => t.title).slice(0, 50);
   const days = [];
@@ -82,7 +96,7 @@ export function cleanActions(list) {
     const proj = typeof a.proj === 'string' && store.get(a.proj)?.k === 'project' ? a.proj : null;
     out.push({
       op, id: cur?.id || null, kind, title,
-      date: day(a.date), time: hm(a.time), end: kind === 'event' ? hm(a.end) : null,
+      date: day(a.date), time: hm(a.time), end: kind === 'event' ? hm(a.end) : null, due: kind === 'task' ? day(a.due) : null,
       dur: Number.isInteger(a.dur) && a.dur > 0 && a.dur <= 1440 ? a.dur : null,
       star: typeof a.star === 'boolean' ? a.star : null,
       notes: typeof a.notes === 'string' ? a.notes.slice(0, 2000) : null,
@@ -90,27 +104,52 @@ export function cleanActions(list) {
       proj,
     });
   }
+  return out.map((a) => ({ ...a, warn: problems(a) }));
+}
+
+// What is wrong with a proposed change, checked here rather than trusted: a time on a fixed appointment, Shabbos or
+// Yom Tov, a time already past, or work planned after its own deadline. Shown with the proposal, which then starts
+// unticked.
+export function problems(a, now = new Date()) {
+  const out = [];
+  const cur = a.id ? store.get(a.id) : null;
+  const date = a.date || (a.time ? cur?.date : null);
+  const time = a.time || (a.date ? cur?.time : null);
+  if (date && J.isRestDay(date)) out.push(`${D.friendly(date)} is Shabbos or Yom Tov`);
+  if (date && time) {
+    const len = a.kind === 'event' ? (a.end ? mins(a.end) - mins(time) : 60) : a.dur || cur?.dur || 30;
+    const s = mins(time), e = s + Math.max(5, len);
+    const endOf = (ev) => (!ev.end ? mins(ev.time) + 30 : mins(ev.end) > mins(ev.time) ? mins(ev.end) : 1440);
+    const hit = eventsOn(date).find((ev) => ev.time && ev.id !== a.id && !ev.cont && mins(ev.time) < e && endOf(ev) > s);
+    if (hit) out.push(`overlaps “${hit.title}” at ${D.time(hit.time)}`);
+    if (date === D.iso(now) && s < now.getHours() * 60 + now.getMinutes()) out.push('that time has passed');
+  } else if (date && date < D.iso(now) && a.op !== 'done') out.push('that day has passed');
+  const due = a.due || (cur && M.dueOf(cur));
+  if (a.kind === 'task' && date && due && date > due) out.push(`after its deadline (${D.friendly(due)})`);
   return out;
 }
 
 // The records an action makes or changes.
+// Always a list: finishing a repeating task writes two records.
 export function apply(a, fallbackDay = D.iso()) {
   const steps = a.steps?.length ? a.steps.map((t) => ({ id: store.uid(), t, on: false })) : null;
-  if (a.op === 'done') { const t = store.get(a.id); return { ...t, done: Date.now() }; }
+  if (a.op === 'done') return M.completeRecs(store.get(a.id), { uid: store.uid }).recs;
   if (a.op === 'update') {
-    const r = { ...store.get(a.id) };
-    for (const k of ['title', 'date', 'time', 'dur', 'notes', 'proj']) if (a[k] !== null && a[k] !== undefined) r[k] = a[k];
+    const was0 = store.get(a.id);
+    // Moving a task's work time never moves its deadline.
+    const r = was0.k === 'task' ? M.fixDue(was0) : { ...was0 };
+    for (const k of ['title', 'date', 'time', 'dur', 'notes', 'proj', 'due']) if (a[k] !== null && a[k] !== undefined) r[k] = a[k];
     if (a.star !== null) r.star = a.star;
     if (r.k === 'event' && a.end) r.end = a.end;
     // An event moved to a new time keeps its length.
     const was = store.get(a.id);
     if (r.k === 'event' && a.time && !a.end && was.time && was.end) r.end = D.addMinutes(a.time, mins(was.end) - mins(was.time));
     if (steps) r.checklist = [...(r.checklist || []), ...steps];
-    return r;
+    return [r];
   }
   const id = store.uid(), made = Date.now();
-  if (a.kind === 'event') return { id, k: 'event', made, title: a.title, date: a.date || fallbackDay, time: a.time, end: a.time ? a.end || D.addMinutes(a.time, a.dur || 60) : null, rule: null, color: '#ff8a5c', loc: '', notes: a.notes || '' };
-  return { id, k: 'task', made, title: a.title, date: a.date || (a.time ? fallbackDay : null), time: a.time, dur: a.dur, rule: null, star: !!a.star, tags: [], notes: a.notes || '', checklist: steps || [], proj: a.proj, done: null };
+  if (a.kind === 'event') return [{ id, k: 'event', made, title: a.title, date: a.date || fallbackDay, time: a.time, end: a.time ? a.end || D.addMinutes(a.time, a.dur || 60) : null, rule: null, color: '#ff8a5c', loc: '', notes: a.notes || '' }];
+  return [{ id, k: 'task', made, title: a.title, due: a.due || null, date: a.date || (a.time ? fallbackDay : null), time: a.time, dur: a.dur, rule: null, star: !!a.star, tags: [], notes: a.notes || '', checklist: steps || [], proj: a.proj, done: null }];
 }
 
 // Asks the function whether Claude is set up for this account.

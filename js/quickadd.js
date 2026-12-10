@@ -20,7 +20,7 @@ function clock(h, m, ap, guess) {
 
 export function parse(text, today = iso()) {
   let s = ' ' + text.trim() + ' ';
-  const out = { title: '', date: null, time: null, end: null, rule: null, star: false, tags: [] };
+  const out = { title: '', date: null, time: null, end: null, rule: null, star: false, tags: [], due: null, dur: null };
   // Runs fn on the first match; cuts the match out unless fn returns false.
   const take = (re, fn) => {
     const m = re.exec(s);
@@ -31,6 +31,17 @@ export function parse(text, today = iso()) {
 
   while (take(/\s#([\p{L}\p{N}_-]+)(?=\s)/u, (m) => { const t = m[1].toLowerCase(); if (!out.tags.includes(t)) out.tags.push(t); }));
   take(/\s!+(?=\s)/, () => { out.star = true; });
+
+  // How long it takes: "probably takes an hour", "for 45 min", "~2h", "takes half an hour".
+  take(/\s(?:(?:probably|maybe|about|around|roughly|should|will|it'?ll|it|might)\s+)*(?:takes?|for|~)\s*(half\s+an?|an?|\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m)(?=[\s,.])/i, (m) => {
+    const n = /^half/i.test(m[1]) ? 0.5 : /^an?$/i.test(m[1]) ? 1 : +m[1];
+    const min = Math.round(/^h/i.test(m[2]) ? n * 60 : n);
+    if (!(min >= 5 && min <= 720)) return false;
+    // "half an hour" is half of an hour, whatever unit word follows.
+    out.dur = /^half/i.test(m[1]) ? 30 : min;
+  });
+  // A deadline: "by Thursday", "due Friday", "due by 12/3". The date that follows is when it is due, not when to do it.
+  const byDue = take(new RegExp(`\\s(?:due(?:\\s+(?:on|by))?|by)(?=\\s+(?:${LONG}|${ABBR}|tomorrow|tmrw|today|tonight|next|this|on|in\\s|\\d|${MON}))`, 'i'), () => {});
 
   // Repeats
   const every = (f, n = 1, days) => { out.rule = { f, n, ...(days ? { days } : {}) }; };
@@ -72,17 +83,17 @@ export function parse(text, today = iso()) {
     });
 
   if (!dated) {
-    take(/\stoday(?=\s)/i, () => { out.date = today; })
-      || take(/\s(?:tomorrow|tmrw)(?=\s)/i, () => { out.date = addDays(today, 1); })
-      || take(/\sin\s+(\d{1,3}|a)\s+(day|week)s?(?=\s)/i, (m) => {
+    take(/\stoday(?=[\s,.])/i, () => { out.date = today; })
+      || take(/\s(?:tomorrow|tmrw)(?=[\s,.])/i, () => { out.date = addDays(today, 1); })
+      || take(/\sin\s+(\d{1,3}|a)\s+(day|week)s?(?=[\s,.])/i, (m) => {
         const n = m[1].toLowerCase() === 'a' ? 1 : +m[1];
         out.date = addDays(today, n * (m[2].toLowerCase() === 'week' ? 7 : 1));
       })
-      || take(/\snext\s+week(?=\s)/i, () => { out.date = addDays(today, 7); })
+      || take(/\snext\s+week(?=[\s,.])/i, () => { out.date = addDays(today, 7); })
       // "next Friday" is the Friday of the following Sunday-to-Saturday week.
-      || take(new RegExp(`\\snext\\s+(${LONG}|${ABBR})(?=\\s)`, 'i'), (m) => { out.date = addDays(startOfWeek(today), 7 + DAY[m[1].toLowerCase()]); })
+      || take(new RegExp(`\\snext\\s+(${LONG}|${ABBR})(?=[\\s,.])`, 'i'), (m) => { out.date = addDays(startOfWeek(today), 7 + DAY[m[1].toLowerCase()]); })
       // A bare "sat" or "sun" is more often a word than a day, so those need "on" or "this".
-      || take(new RegExp(`\\s(?:(?:on|this)\\s+(${LONG}|${ABBR})|(${LONG}|mon|tues?|wed|thu(?:rs?)?|fri))(?=\\s)`, 'i'), (m) => {
+      || take(new RegExp(`\\s(?:(?:on|this)\\s+(${LONG}|${ABBR})|(${LONG}|mon|tues?|wed|thu(?:rs?)?|fri))(?=[\\s,.])`, 'i'), (m) => {
         const d = DAY[(m[1] || m[2]).toLowerCase()];
         out.date = addDays(today, (d - dow(today) + 7) % 7);
       });
@@ -107,12 +118,17 @@ export function parse(text, today = iso()) {
     || take(/\s(\d{1,2}):(\d\d)(?=\s)/, (m) => { const t = clock(m[1], m[2], null, true); if (!t) return false; out.time = t; })
     || take(/\s(?:at\s+)?(noon|midnight)(?=\s)/i, (m) => { out.time = m[1].toLowerCase() === 'noon' ? '12:00' : '00:00'; });
 
+  if (byDue && out.date) {
+    out.due = out.date; out.date = null;
+    // "by 5pm Friday" is a deadline time, not an appointment.
+    if (out.time) { out.dueTime = out.time; out.time = null; out.end = null; }
+  }
   if ((out.time || out.rule) && !out.date) out.date = today;
   // "every Monday" begins on the next Monday, not today.
   if (out.rule?.days && out.date) while (!out.rule.days.includes(dow(out.date))) out.date = addDays(out.date, 1);
 
   out.title = s.replace(/\s+([,.])/g, '$1').replace(/\s+/g, ' ').replace(/^[\s,]+|[\s,]+$/g, '');
-  out.kind = out.time ? 'event' : 'task';
-  if (out.time && !out.end) out.defaultEnd = addMinutes(out.time, 60);
+  out.kind = out.time && !out.due ? 'event' : 'task';
+  if (out.time && !out.end) out.defaultEnd = addMinutes(out.time, out.dur || 60);
   return out;
 }

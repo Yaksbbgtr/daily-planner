@@ -1,0 +1,65 @@
+// Deadlines vs planned work, completing tasks (with repeats), and what Claude's proposals are checked for.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as M from '../js/model.js';
+
+const uid = (() => { let n = 0; return () => 'id' + ++n; })();
+const T = '2026-12-10';
+
+test('old tasks: their date is the deadline until they are moved; moving never changes the deadline', () => {
+  const old = { id: 'a', k: 'task', title: 'Essay', date: '2026-12-12', time: '09:00' };
+  assert.equal(M.dueOf(old), '2026-12-12');
+  const moved = M.moveTo(old, '2026-12-11', '19:00');
+  assert.equal(moved.due, '2026-12-12', 'deadline kept');
+  assert.equal(moved.date, '2026-12-11');
+  assert.equal(M.dueOf(M.moveTo(moved, '2026-12-20')), '2026-12-12', 'moved again: still the same deadline');
+  assert.equal(M.dueOf({ date: '2026-12-01', due: null }), null, 'explicit no deadline stays none');
+});
+
+test('“Later” keeps the deadline (bug: it used to wipe the only date)', () => {
+  const t = M.unschedule({ id: 'a', k: 'task', date: '2026-12-08' });
+  assert.equal(t.date, null);
+  assert.equal(t.due, '2026-12-08');
+  assert.ok(M.isLate(t, T), 'still overdue, not lost in the inbox');
+});
+
+test('overdue is about the deadline; a past planned day with a later deadline is a leftover, not late', () => {
+  const t = { k: 'task', date: '2026-12-08', due: '2026-12-15' };
+  assert.equal(M.isLate(t, T), false);
+  assert.equal(M.isLeftover(t, T), true);
+  assert.equal(M.isLate({ k: 'task', date: '2026-12-08' }, T), true);
+});
+
+test('completing a repeating task rolls it forward, from any path (bug: Claude and rituals ended the repeat)', () => {
+  const t = { id: 'w', k: 'task', title: 'Water plants', date: '2026-12-10', rule: { f: 'daily', n: 1 }, prog: 50, checklist: [{ id: 'c', t: 'x', on: true }] };
+  const { recs, next } = M.completeRecs(t, { uid, today: T, now: 5 });
+  assert.equal(next, '2026-12-11');
+  assert.equal(recs.length, 2);
+  assert.equal(recs[0].done, 5); assert.equal(recs[0].rule, null);
+  assert.equal(recs[1].id, 'w'); assert.equal(recs[1].date, '2026-12-11'); assert.equal(recs[1].done, null);
+  assert.equal(recs[1].prog, 0); assert.equal(recs[1].checklist[0].on, false);
+});
+
+test('a repeating task keeps the gap between work day and deadline', () => {
+  const t = { id: 'w', k: 'task', date: '2026-12-08', due: '2026-12-10', rule: { f: 'weekly', n: 1 } };
+  const { recs } = M.completeRecs(t, { uid, today: T });
+  assert.equal(recs[1].date, '2026-12-15');
+  assert.equal(recs[1].due, '2026-12-17');
+});
+
+test('Apple Reminders tasks are just marked done (Apple moves its own repeats)', () => {
+  const { recs, next } = M.completeRecs({ id: 'r', k: 'task', src: 'rem', rule: { f: 'daily', n: 1 }, date: T }, { uid, today: T, now: 9 });
+  assert.equal(next, null); assert.equal(recs.length, 1); assert.equal(recs[0].done, 9);
+});
+
+test('estimates say when they are guesses (bug: unknown lengths were silently 30 minutes)', () => {
+  assert.deepEqual(M.estOf({ dur: 45 }), { min: 45, guess: false });
+  assert.deepEqual(M.estOf({}), { min: 30, guess: true });
+  assert.equal(M.estOf({}, 52).learned, true);
+  assert.equal(M.leftOf({ dur: 60, prog: 50 }).min, 30);
+});
+
+test('what a task row says about when', () => {
+  assert.deepEqual(M.whenText({ date: '2026-12-11' }, T).map((b) => b.text), ['Tomorrow']);
+  assert.deepEqual(M.whenText({ date: T, due: '2026-12-12' }, T).map((b) => b.text), ['Due Saturday', 'Working on it today']);
+});

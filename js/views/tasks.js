@@ -7,6 +7,7 @@ import { color, esc, icon, ring } from '../ui.js';
 import * as files from '../files.js';
 import { glyph } from '../emoji.js';
 import { ready as aiReady } from '../ai.js';
+import * as M from '../model.js';
 
 export const st = { tag: null };
 const head = (tab, extra = '') => `<header class="bar"><h1>Tasks</h1><div class="tools"><div class="seg" role="group" aria-label="View"><button data-act="go" data-to="#/tasks" aria-pressed="${tab === 'tasks'}">Tasks</button><button data-act="go" data-to="#/tasks/projects" aria-pressed="${tab === 'projects'}">Projects</button></div>${aiReady() ? '<button class="plain" data-act="askClaude">✨ Ask</button>' : ''}${extra}</div></header>`;
@@ -41,12 +42,16 @@ export function render(sub, pid) {
   const tasks = st.tag ? everything.filter((t) => t.tags?.includes(st.tag)) : everything;
   const open = tasks.filter((t) => !t.done).sort(taskSort);
   const done = tasks.filter((t) => t.done).sort((a, b) => b.done - a.done);
+  // Grouped by when you will work on it, or else by its deadline (model.js).
+  const when = (t) => (t.date && t.date >= today ? t.date : M.dueOf(t));
+  const rest = open.filter((t) => !M.isLate(t, today) && !M.isLeftover(t, today));
   const groups = [
-    ['Overdue', open.filter((t) => t.date && t.date < today), 'late'],
-    ['Today', open.filter((t) => t.date === today)],
-    ['Next 7 days', open.filter((t) => t.date > today && t.date <= week)],
-    ['Later', open.filter((t) => t.date > week)],
-    ['Inbox', open.filter((t) => !t.date && !t.proj)],
+    ['Overdue', open.filter((t) => M.isLate(t, today)), 'late'],
+    ['Left from before', open.filter((t) => M.isLeftover(t, today))],
+    ['Today', rest.filter((t) => when(t) === today)],
+    ['Next 7 days', rest.filter((t) => when(t) > today && when(t) <= week)],
+    ['Later', rest.filter((t) => when(t) > week)],
+    ['Inbox', rest.filter((t) => !when(t) && !t.proj)],
   ].filter(([, l]) => l.length);
   return `${head('tasks')}
     <div class="narrow"><form class="inline" data-submit="addTask"><input id="newtask" name="t" autocomplete="off" enterkeyhint="done" placeholder="Call bank tomorrow #home" aria-label="Add a task"><button class="primary">Add</button></form>

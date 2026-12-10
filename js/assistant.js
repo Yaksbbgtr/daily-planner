@@ -19,7 +19,8 @@ export function describe(a) {
   if (a.op === 'add') return `Add ${a.kind === 'event' ? 'event' : 'task'} “${name}”${when(a) ? ' · ' + when(a) : ''}${a.steps?.length ? ` · ${a.steps.length} steps` : ''}`;
   const cur = store.get(a.id), bits = [];
   if (a.title && a.title !== cur.title) bits.push(`rename to “${a.title}”`);
-  if (a.date || a.time) bits.push(`move to ${when(a) || when({ ...cur, ...a })}`);
+  if (a.date || a.time) bits.push(`work on it ${when(a) || when({ ...cur, ...a })}`);
+  if (a.due) bits.push(`deadline ${D.friendly(a.due)}`);
   if (a.dur) bits.push(`${a.dur} min`);
   if (a.star !== null && a.star !== !!cur.star) bits.push(a.star ? 'star it' : 'unstar it');
   if (a.steps?.length) bits.push(`add ${a.steps.length} steps`);
@@ -74,13 +75,13 @@ export function open({ focus = null, prompt = '', send = false } = {}) {
 function card(actions) {
   const box = document.createElement('div');
   box.className = 'proposal';
-  box.innerHTML = `<ul>${actions.map((a, i) => `<li><label class="check"><input type="checkbox" checked data-i="${i}"> <span dir="auto">${esc(describe(a))}</span></label></li>`).join('')}</ul>
+  box.innerHTML = `<ul>${actions.map((a, i) => `<li><label class="check"><input type="checkbox" ${a.warn?.length ? '' : 'checked'} data-i="${i}"> <span dir="auto">${esc(describe(a))}${a.warn?.length ? `<span class="warn">Check this: ${esc(a.warn.join('; '))}</span>` : ''}</span></label></li>`).join('')}</ul>
     <button type="button" class="primary">Apply ${actions.length === 1 ? 'this' : 'these'}</button>`;
   const btn = $('button', box);
   btn.onclick = () => {
     const picked = [...box.querySelectorAll('[data-i]:checked')].map((x) => actions[+x.dataset.i]);
     if (!picked.length) return;
-    const recs = picked.map((a) => ai.apply(a));
+    const recs = picked.flatMap((a) => ai.apply(a));
     const undo = store.change(() => recs.forEach((r) => store.put(r)));
     box.querySelectorAll('input').forEach((x) => { x.disabled = true; });
     btn.disabled = true;
