@@ -108,3 +108,24 @@ test('the reminder job gets settings, open tasks and events near the day', async
   const ids = (await db.query("select remind_items($1, '2026-11-22', '2026-11-26') as b", [a.id])).rows.map((r) => r.b.id).filter((x) => /^(r\d|settings|tf)/.test(x)).sort();
   assert.deepEqual(ids, ['r1', 'r4', 'r6', 'settings', 'tf:2026-11-24', 'tfplan']);
 });
+
+test('Apple sync writes only Apple’s fields, never over a newer edit, and never for other people', async () => {
+  await push(a, [{ id: 'r:1', k: 'task', u: 1000, src: 'rem', ext: 'E1', title: 'Essay', date: '2026-12-10', dur: 90 }]);
+  const patch = (rows) => db.query('select apple_patch($1::uuid, $2::jsonb) as s', [a.id, JSON.stringify(rows)]).then((r) => r.rows[0].s);
+  assert.deepEqual(await patch([{ id: 'r:1', u: 1000, set: { title: 'Essay draft' } }]), []);
+  let t = (await as(db, a, "select body from records where id = 'r:1'")).rows[0].body;
+  assert.equal(t.title, 'Essay draft'); assert.equal(t.dur, 90); assert.ok(t.u > 1000);
+  // Stale u (the app changed it meanwhile): skipped and reported.
+  assert.deepEqual(await patch([{ id: 'r:1', u: 1000, set: { title: 'old' } }]), ['r:1']);
+  // A create never overwrites a live record, but brings back a deleted one.
+  assert.deepEqual(await patch([{ create: { id: 'r:1', k: 'task', title: 'dup' } }]), ['r:1']);
+  await push(a, [{ id: 'r:2', k: 'task', u: 5, del: 1 }]);
+  assert.deepEqual(await patch([{ create: { id: 'r:2', k: 'task', title: 'back' } }]), []);
+  assert.equal((await as(db, a, "select body from records where id = 'r:2'")).rows[0].body.title, 'back');
+  t = (await as(db, a, "select body from records where id = 'r:1'")).rows[0].body;
+  assert.deepEqual(await patch([{ id: 'r:1', u: t.u, del: true }]), []);
+  assert.equal((await as(db, a, "select body from records where id = 'r:1'")).rows[0].body.del, 1);
+  // Only the service can call it.
+  await assert.rejects(as(db, a, 'select apple_patch($1::uuid, $2::jsonb)', [a.id, '[]']));
+  await assert.rejects(as(db, a, 'select * from apple_base'));
+});

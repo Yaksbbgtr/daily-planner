@@ -84,10 +84,17 @@ export async function syncNow() {
       local.set('sv', sv);
       if (rows.length < 1000) break;
     }
-    const a = check(await sb.from('apple').select('data,updated').maybeSingle());
+    // '*' so this works before and after the seen/info columns exist.
+    const a = check(await sb.from('apple').select('*').maybeSingle());
     if (a && a.updated !== local.get('apple')?.updated && Array.isArray(a.data?.events)) {
       local.set('apple', { ...a.data, updated: a.updated });
       appleChanged = true;
+    }
+    // When the Mac last checked in, and its Reminders lists and calendars (kept apart: it changes every minute).
+    if (a) {
+      const was = local.get('appleInfo');
+      const info = { seen: a.seen || null, lists: a.info?.lists || [], cals: a.info?.cals || [], errors: a.info?.errors || [], notes: a.info?.notes || [], access: a.info?.access || {}, version: a.info?.version || '' };
+      if (JSON.stringify(was) !== JSON.stringify(info)) { local.set('appleInfo', info); if (!was || JSON.stringify(was.lists) !== JSON.stringify(info.lists) || JSON.stringify(was.errors) !== JSON.stringify(info.errors)) appleChanged = true; }
     }
     state.last = Date.now(); local.set('last', state.last);
   } catch (e) { state.error = e.message || 'Sync failed.'; }
@@ -125,5 +132,13 @@ export const makeMacKey = () => makeKey('feed_keys');
 export const makeMailKey = () => makeKey('mail_keys', true);
 export const makeWidgetKey = () => makeKey('widget_keys', true);
 export const apple = () => local.get('apple');
+export const appleInfo = () => local.get('appleInfo');
+// How fresh Apple data is: the Mac's last check-in, or the last calendar change for older helpers.
+export function appleFresh(now = Date.now()) {
+  const i = appleInfo(), a = apple();
+  const at = Date.parse(i?.seen || a?.updated || '') || 0;
+  if (!at) return null;
+  return { at, stale: now - at > 30 * 60000, live: !!i?.seen };
+}
 // The signed-in cloud client, for files; null when signed out.
 export const client = () => (sb && state.user ? sb : null);

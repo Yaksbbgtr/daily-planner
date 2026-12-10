@@ -2,3 +2,4 @@
 node_modules/
 mac/build/
 supabase/functions/remind/lib/
+supabase/functions/mac/lib/

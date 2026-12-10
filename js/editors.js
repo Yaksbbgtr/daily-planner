@@ -8,6 +8,8 @@ import { $, esc, icon, sheet, closeSheet, toast, download, color } from './ui.js
 import { PICKS, guess, emojiOf, glyph, iconName } from './emoji.js';
 import { LEADS, DEFAULTS as REM, leadName } from './reminders.js';
 import * as ai from './ai.js';
+import * as M from './model.js';
+import * as sync from './sync.js';
 
 export const fileGlyph = () => glyph('file-text');
 export const COLORS = ['#ff8a5c', '#ffc145', '#5fd3a5', '#4cc9f0', '#b69cff', '#ff7eb6', '#9aa5b1'];
@@ -134,7 +136,9 @@ function build(text, picked, date, at = null) {
   const id = store.uid(), made = Date.now();
   if (kind === 'note') return { kind, rec: { id, k: 'note', made, title: text.trim(), body: '' } };
   if (kind === 'event') return { kind, rec: { id, k: 'event', made, title: p.title, date: p.date || date || D.iso(), time: p.time, end: p.end || p.defaultEnd || null, rule: p.rule, color: COLORS[0], loc: '', notes: '' } };
-  return { kind, rec: { id, k: 'task', made, title: p.title, date: p.date || date, time: p.time, rule: p.rule, star: p.star, tags: p.tags, notes: '', done: null } };
+  // New tasks go to Apple Reminders when that is switched on (the default list), else stay here.
+  const s = store.settings(), rem = s.remOn && s.remDefault ? { src: 'rem', list: s.remDefault, listName: (sync.appleInfo()?.lists || []).find((l) => l.id === s.remDefault)?.title || null } : {};
+  return { kind, rec: { id, k: 'task', made, title: p.title, ...(p.due ? { due: p.due, dueTime: p.dueTime || null } : {}), date: p.due ? date || null : p.date || date, time: p.time, dur: p.dur, rule: rem.src ? null : p.rule, star: p.star, tags: p.tags, notes: '', done: null, ...rem } };
 }
 function fromClaude(x, date) {
   const id = store.uid(), made = Date.now();
@@ -142,9 +146,12 @@ function fromClaude(x, date) {
   return { id, k: 'task', made, title: x.title, date: x.date || (x.time ? date || D.iso() : null), time: x.time, rule: null, star: x.star, tags: x.tags, notes: x.notes, done: null };
 }
 function summary({ kind, rec }) {
-  if (!rec.title) return 'Dates, times, #tags, “every Monday” and ! are understood.';
+  if (!rec.title) return 'Dates, times, “by Friday”, “takes an hour”, #tags, “every Monday” and ! are understood.';
   if (kind === 'note') return 'Saved as a note';
-  const bits = [rec.date ? D.friendly(rec.date) : 'No date'];
+  const bits = rec.due ? [`due ${D.friendly(rec.due)}${rec.dueTime ? ' ' + D.time(rec.dueTime) : ''}`] : [rec.date ? D.friendly(rec.date) : 'No date'];
+  if (rec.due && rec.date) bits.push(`work on it ${D.friendly(rec.date)}`);
+  if (rec.dur && !rec.time) bits.push(rec.dur >= 60 ? `${rec.dur / 60} h` : `${rec.dur} min`);
+  if (rec.src === 'rem') bits.push('in Apple Reminders');
   if (rec.time) bits.push(D.time(rec.time) + (rec.end ? ' to ' + D.time(rec.end) : ''));
   else if (kind === 'event') bits.push('All day');
   if (rec.rule) bits.push(describe(rec.rule));
@@ -201,15 +208,9 @@ export function editProject(p) {
 export function toggleTask(id) {
   const t = store.get(id);
   if (!t) return;
-  if (t.done) { store.change(() => store.put({ ...t, done: null })); return; }
-  const today = D.iso();
-  const next = t.rule && t.date ? nextAfter(t.date, t.rule, t.date > today ? t.date : today) : null;
-  const undo = store.change(() => {
-    if (next) {
-      store.put({ ...t, id: store.uid(), rule: null, done: Date.now() });
-      store.put({ ...t, date: next, prog: 0, spent: 0 });
-    } else store.put({ ...t, done: Date.now() });
-  });
+  if (t.done) { store.change(() => store.put(M.reopen(t))); return; }
+  const { recs, next } = M.completeRecs(t, { uid: store.uid });
+  const undo = store.change(() => recs.forEach((r) => store.put(r)));
   toast(next ? `Done. Next: ${D.friendly(next)}` : 'Task done', undo);
 }
 // Progress on a task, 0-100. Focus time counts toward it: by the task's length, or the timer's length if it has none.
@@ -225,15 +226,34 @@ export function logTime(id, mins, target) {
   return { mins, prog, spent };
 }
 export const progBar = (p) => `<span class="tprog" role="progressbar" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100" aria-label="${p}% done"><b style="width:${p}%"></b></span>`;
+// Where a task lives: here only, or in an Apple Reminders list (once Reminders sync is on).
+function remListField(t, isNew) {
+  const s = store.settings(), lists = (sync.appleInfo()?.lists || []).filter((l) => !Array.isArray(s.remLists) || s.remLists.includes(l.id));
+  if (!s.remOn || !lists.length) return t.src === 'rem' ? `<p class="hint">In Apple Reminders${t.listName ? `: ${esc(t.listName)}` : ''}</p>` : '';
+  const cur = t.src === 'rem' ? t.list || '' : isNew ? s.remDefault || lists[0].id : '';
+  // Once a task is in Apple Reminders it stays there (move or delete it in Reminders).
+  if (t.src === 'rem' && t.ext) return `<label>List <select name="remlist">${lists.map((l) => `<option value="${esc(l.id)}" ${cur === l.id ? 'selected' : ''}>${esc(l.title)}</option>`).join('')}</select></label>`;
+  return `<label>List <select name="remlist"><option value="">Daily Planner only</option>${lists.map((l) => `<option value="${esc(l.id)}" ${cur === l.id ? 'selected' : ''}>${esc(l.title)} (Apple Reminders)</option>`).join('')}</select></label>`;
+}
+function remListRead(f, t) {
+  if (!f.remlist) return {};
+  const v = f.remlist.value, l = (sync.appleInfo()?.lists || []).find((x) => x.id === v);
+  if (!v) return t.ext ? {} : { src: null, list: null };
+  return { src: 'rem', list: v, listName: l?.title || null };
+}
 export function editTask(t, { isNew } = {}) {
   const LEN = [['', 'No length'], [15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 hour'], [90, '1½ hours'], [120, '2 hours'], [180, '3 hours']];
   let subs = (t.checklist || []).map((x) => ({ ...x }));
   const subRows = () => subs.map((x, i) => `<div class="subrow"><input type="checkbox" data-sub="${i}" ${x.on ? 'checked' : ''} aria-label="Done"><input type="text" data-subt="${i}" value="${esc(x.t)}" aria-label="Subtask ${i + 1}"><button type="button" class="icon faint" data-subdel="${i}" aria-label="Remove subtask">${icon('close')}</button></div>`).join('');
   sheet(isNew ? 'New task' : 'Task', `<label>Task <input name="title" ${isNew ? 'autofocus' : ''} value="${esc(t.title)}"></label>
     ${iconField(t, 'task')}
-    <div class="row2"><label>Day <input type="date" name="date" value="${esc(t.date || '')}"></label><label>Time <input type="time" name="time" value="${esc(t.time || '')}"></label></div>
+    ${t.conflict?.length ? `<div class="conflict" role="note"><b>Synced with Apple Reminders</b>${t.conflict.map((c) => `<p>${esc(c)}</p>`).join('')}<p class="hint">Saving clears this note.</p></div>` : ''}
+    ${t.revived ? `<p class="hint">${esc(t.revived)}</p>` : ''}
+    <label>Due <span class="hint">the deadline</span><input type="date" name="due" value="${esc(M.dueOf(t) || '')}"></label>
+    <div class="row2"><label>Work on <input type="date" name="date" value="${esc(t.date || '')}"></label><label>Time <input type="time" name="time" value="${esc(t.time || '')}"></label></div>
+    ${remListField(t, isNew)}
     <div class="row2"><label>How long <select name="dur">${LEN.map(([v, n]) => `<option value="${v}" ${String(t.dur || '') === String(v) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>${remField(t, 'task')}</div>
-    ${repeatFields(t.rule)}
+    ${t.src === 'rem' ? (t.rtext ? `<p class="hint">${icon('repeat')} Repeats in Apple Reminders: ${esc(t.rtext)}</p>` : '') : repeatFields(t.rule)}
     ${projectField(t.proj)}
     <fieldset><legend>Subtasks</legend><div class="sublist" data-subs>${subRows()}</div><div class="inline" style="margin:8px 0 0"><input data-newsub placeholder="Add a subtask" aria-label="Add a subtask"><button type="button" class="plain" data-addsub>Add</button></div>${ai.ready() ? '<button type="button" class="plain spark" data-aisteps>✨ Break into steps</button>' : ''}</fieldset>
     <fieldset><legend>Color</legend>${colorField(t.color)}</fieldset>
@@ -246,7 +266,7 @@ export function editTask(t, { isNew } = {}) {
       <p class="hint" data-spent>${t.spent ? `${spentText(t.spent)} logged so far.` : `Focus on it, or log what you did yourself.`}${t.dur ? '' : ' Set how long it takes to count time as a percentage.'}</p></fieldset>`}
     ${isNew || t.done ? '' : `<button type="button" class="primary" data-focus>${glyph('target')} Focus on this</button>`}${ERR}`, {
     setup: (f) => {
-      wireRepeat(f);
+      if (f.f) wireRepeat(f);
       wireIcon(f, 'task');
       const box = f.querySelector('[data-subs]'), add = f.querySelector('[data-newsub]');
       const redraw = () => { box.innerHTML = subRows(); };
@@ -296,10 +316,11 @@ export function editTask(t, { isNew } = {}) {
       save: (f) => {
         const title = f.title.value.trim();
         if (!title) return fail(f, 'Give the task a name.');
-        const date = f.date.value || (f.f.value || f.time.value ? D.iso() : null);
+        const date = f.date.value || (f.f?.value || f.time.value ? D.iso() : null);
+        const rem = remListRead(f, t);
         const tags = [...new Set(f.tags.value.toLowerCase().match(/[\p{L}\p{N}_-]+/gu) || [])];
         const checklist = subs.map((x) => ({ ...x, t: x.t.trim() })).filter((x) => x.t);
-        store.change(() => store.put({ ...t, title, date, time: f.time.value || null, dur: +f.dur.value || null, rule: readRepeat(f, t.rule, date), star: f.star.checked, tags, notes: f.notes.value.trim(), emoji: f.emoji.value || null, color: f.color.value, checklist, proj: f.proj.value || null, rem: readRem(f), ...(f.prog ? { prog: +f.prog.value || 0, spent: f.__spent() } : {}) }));
+        store.change(() => store.put({ ...t, ...rem, conflict: null, revived: null, title, due: f.due.value || null, date, time: f.time.value || null, dur: +f.dur.value || null, rule: f.f ? readRepeat(f, t.rule, date) : t.rule || null, star: f.star.checked, tags, notes: f.notes.value.trim(), emoji: f.emoji.value || null, color: f.color.value, checklist, proj: f.proj.value || null, rem: readRem(f), ...(f.prog ? { prog: +f.prog.value || 0, spent: f.__spent() } : {}) }));
       },
       del: () => toast('Task deleted', store.change(() => store.remove(t.id))),
     },
@@ -307,6 +328,12 @@ export function editTask(t, { isNew } = {}) {
 }
 
 /* ---------- events ---------- */
+// Put an event in Apple Calendar too: the Mac helper makes it there and keeps both in step. Only one-time events.
+function acalField(e) {
+  const cals = (sync.appleInfo()?.cals || []).filter((c) => c.id);
+  if (!sync.appleInfo()?.seen || !cals.length) return '';
+  return `<label>Also in Apple Calendar <select name="acal"><option value="">No</option>${cals.map((c) => `<option value="${esc(c.id)}" ${e.acal === c.id ? 'selected' : ''}>${esc(c.title)}${c.focus ? ' (focus blocks)' : ''}</option>`).join('')}</select></label>${e.acal && e.rule ? '<p class="hint">Repeating events stay here only.</p>' : ''}`;
+}
 export function editEvent(e, { isNew, occ } = {}) {
   const repeats = !isNew && !!e.rule;
   sheet(isNew ? 'New event' : 'Event', `<label>Event <input name="title" ${isNew ? 'autofocus' : ''} value="${esc(e.title)}"></label>
@@ -318,6 +345,7 @@ export function editEvent(e, { isNew, occ } = {}) {
     ${remField(e, 'event')}
     ${repeatFields(e.rule, true)}
     ${repeats ? '<p class="hint">Changes apply to every time this event repeats.</p>' : ''}
+    ${acalField(e)}
     <label>Location <input name="loc" value="${esc(e.loc)}"></label>
     <fieldset><legend>Color</legend>${colorField(e.color)}</fieldset>
     <label>Notes <textarea name="notes" rows="3">${esc(e.notes)}</textarea></label>
@@ -357,7 +385,7 @@ export function editEvent(e, { isNew, occ } = {}) {
         const time = f.allday.checked ? null : f.time.value || null;
         const end = time ? f.end.value || null : null;
         if (time && end && endDate === date && end <= time) return fail(f, 'The end time is not after the start time.');
-        store.change(() => store.put({ ...e, title, date, endDate: endDate > date ? endDate : null, time, end, rule: readRepeat(f, e.rule, date), loc: f.loc.value.trim(), color: f.color.value, notes: f.notes.value.trim(), emoji: f.emoji.value || null, rem: readRem(f) }));
+        store.change(() => store.put({ ...e, title, date, endDate: endDate > date ? endDate : null, time, end, rule: readRepeat(f, e.rule, date), loc: f.loc.value.trim(), color: f.color.value, notes: f.notes.value.trim(), emoji: f.emoji.value || null, rem: readRem(f), ...(f.acal ? { acal: f.acal.value || null } : {}) }));
       },
       del: () => toast('Event deleted', store.change(() => store.remove(e.id))),
     },
@@ -446,7 +474,10 @@ export function streak(h, today = D.iso()) {
 export function taskRow(t, { showDate = true, subs = false, noProj = false } = {}) {
   const today = D.iso();
   const meta = [];
-  if (showDate && t.date) meta.push(`<span class="${!t.done && t.date < today ? 'late' : ''}">${esc(D.friendly(t.date))}</span>`);
+  // The deadline and the planned day are shown apart once a task has both (model.js).
+  for (const b of M.whenText(t, today, { showDate })) if (!t.done || !b.due) meta.push(`<span class="${b.late && !t.done ? 'late' : ''}">${esc(b.text)}</span>`);
+  if (t.src === 'rem') meta.push(`<span class="src">${glyph('list-checks', 'g s')}${esc(t.listName || 'Reminders')}</span>`);
+  if (t.conflict?.length) meta.push(`<span class="late">Synced with a change: open to see</span>`);
   if (t.time) meta.push(D.time(t.time) + (t.dur ? ` · ${t.dur} min` : ''));
   const pc = progOf(t);
   if (pc && !t.done) meta.push(`<span class="nw">${pc}% done</span>`);

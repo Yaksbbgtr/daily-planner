@@ -6,6 +6,7 @@ import { parse } from './quickadd.js';
 import * as ai from './ai.js';
 import * as assistant from './assistant.js';
 import * as E from './editors.js';
+import * as M from './model.js';
 import { eventsOn } from './agenda.js';
 import { $, download, esc, icon, sheet, toast } from './ui.js';
 import * as today from './views/today.js';
@@ -461,10 +462,19 @@ const ACT = {
     el.disabled = false;
   },
   askClaude: (el) => assistant.open({ focus: el.dataset.id || null, prompt: el.dataset.q || '', send: !!el.dataset.q }),
+  // Asks the Mac for a quick round (it looks for this in the settings it reads every minute).
+  appleRefresh: (el) => {
+    store.setSettings({ refreshAt: Date.now() });
+    sync.syncNow();
+    toast(sync.appleFresh()?.stale ? 'Asked the Mac. It answers once it is awake.' : 'Asked the Mac. Give it a few seconds.');
+    el.disabled = true; setTimeout(() => { el.disabled = false; sync.syncNow(); }, 15000);
+  },
   aiCheck: async (el) => {
     el.disabled = true;
-    try { await ai.check(); toast('Claude is ready'); } catch (e) { toast(e.message); }
+    const ok = await ai.probe(true);
+    toast(ok ? 'Claude is ready' : store.local.get('ai.err') || 'Claude is not answering.');
     el.disabled = false;
+    render();
   },
   backup: () => { flush(); download(`daily-planner-backup-${D.iso()}.json`, JSON.stringify({ app: 'daily-planner', v: 1, made: new Date().toISOString(), recs: store.everything() }), 'application/json'); },
 };
@@ -497,6 +507,16 @@ const CHANGE = {
   candles: (el) => store.setSettings({ candles: +el.value }),
   ends: (el) => store.setSettings({ ends: el.value }),
   spelling: (el) => store.setSettings({ spelling: el.value }),
+  remOn: (el) => store.setSettings({ remOn: el.checked, refreshAt: Date.now() }),
+  remApple: (el) => store.setSettings({ remApple: el.checked }),
+  focusOn: (el) => store.setSettings({ focusOn: el.checked, refreshAt: Date.now() }),
+  remDefault: (el) => store.setSettings({ remDefault: el.value || null }),
+  remList: (el) => {
+    const all = (sync.appleInfo()?.lists || []).map((l) => l.id), cur = store.settings().remLists;
+    const was = Array.isArray(cur) ? cur : all;
+    const next = el.checked ? [...new Set([...was, el.value])] : was.filter((x) => x !== el.value);
+    store.setSettings({ remLists: next, refreshAt: Date.now() });
+  },
   cal: (el) => { const h = store.settings().hideCals.filter((c) => c !== el.value); store.setSettings({ hideCals: el.checked ? h : [...h, el.value] }); },
   moveNote: (el) => { flush(); const n = store.get(el.dataset.id); if (n) store.change(() => store.put({ ...n, folder: el.value || null })); },
   pickDate: (el) => { if (D.isRealDate(el.value)) { flush(); today.st.day = el.value; render(); } },
@@ -556,7 +576,8 @@ function endSwipe(e) {
   if (s.dx > 90) E.toggleTask(s.id);
   else if (s.dx < -90) {
     const t = store.get(s.id);
-    if (t && !t.done) { const d = D.addDays(D.iso(), 1); toast('Moved to tomorrow', store.change(() => store.put({ ...t, date: d }))); }
+    // The work moves to tomorrow; the deadline stays where it was.
+    if (t && !t.done) { const d = D.addDays(D.iso(), 1); toast('Moved to tomorrow', store.change(() => store.put(M.moveTo(t, d, t.time)))); }
   }
 }
 main.addEventListener('pointerup', endSwipe);
@@ -620,6 +641,8 @@ sync.watch((appleChanged) => {
   // Signing in or out shows or hides the Claude buttons everywhere.
   const signedIn = !!sync.state.user, flipped = signedIn !== wasSignedIn;
   wasSignedIn = signedIn;
+  // Claude's buttons appear only once the service has answered that it works.
+  if (signedIn) { const was = ai.ready(); ai.probe().then((ok) => { if (ok !== was && !busyTyping()) render(); }); }
   if (appleChanged || flipped || route[0] === 'settings') { if (busyTyping()) stale = true; else render(); }
   else renderNav();
 });

@@ -57,7 +57,7 @@ export function render() {
     : `<p>Sign in on your phone and your computer with the same Google account. Changes show up on the other one within seconds.</p><button class="primary google" data-act="signIn">Sign in with Google</button><p id="syncmsg" class="late" role="alert"></p>`}</div></section>
   ${reminders(s, on)}
   <section class="card"><header><h2>Claude</h2></header><div class="pad"><p>${on ? 'In <b>Add</b>, type everything on your mind, like “call mom, essay due Friday, gym tomorrow 7am”, then tap <b>✨ Ask Claude</b>. It turns it into separate tasks and events.' : 'Sign in first. Then Claude can turn a typed sentence into tasks and events.'}</p>${on ? '<div class="links"><button class="plain" data-act="aiCheck">Check Claude</button></div>' : ''}</div></section>
-  <section class="card"><header><h2>Apple Calendar</h2></header><div class="pad">${a ? `<p>Updated ${esc(ago(Date.parse(a.updated)))}. ${a.events.length} events.</p>${cals.map(([c, k]) => `<label class="calrow"><span class="dot" style="background:${color(k)}"></span><span class="nm" dir="auto">${esc(c)}</span><input type="checkbox" class="switch" data-change="cal" value="${esc(c)}" ${s.hideCals.includes(c) ? '' : 'checked'} aria-label="Show ${esc(c)}"></label>`).join('')}` : `<p>${on ? 'Your Apple Calendar events can show up here too. Make a key for your Mac, then follow the steps it shows.' : 'Sign in first. Then your Mac can send your Apple Calendar events here.'}</p>`}${on ? `<div class="links"><button class="plain" data-act="macKey">${a ? 'Make a new Mac key' : 'Make a Mac key'}</button></div>` : ''}</div></section>
+  ${appleCard(s, a, on, cals)}
   <section class="card"><header><h2>Email to tasks</h2></header><div class="pad"><p>${s.mailOn ? `On since ${esc(D.friendly(new Date(s.mailOn).toISOString().slice(0, 10)))}. New emails that ask you to do something (assignments, due dates, quizzes, forms, \u201caction required\u201d) show up in Tasks under Inbox, tagged #email, within about 5 minutes. Codes, receipts, sales, newsletters, grade notices and chat stay in Gmail.` : 'New emails in your Gmail Primary inbox can show up as tasks by themselves. A small script runs in your own Google account to do it; nothing else reads your mail.'}</p>
     ${on ? `<button class="plain" data-act="mailSetup">${s.mailOn ? 'Add another Gmail account' : 'Set up email to tasks'}</button>` : '<p class="hint">Sign in with Google first (Sync, above).</p>'}</div></section>
   <section class="card"><header><h2>Phone widget</h2></header><div class="pad"><p>${s.widgetOn ? 'Your widget is set up. Making a new one gives that widget its own key; the old ones keep working.' : 'See today\'s schedule and tasks on your iPhone Home Screen or Lock Screen. It uses the free Scriptable app. Do this on your phone.'}</p>
@@ -92,4 +92,29 @@ function reminders(s, on) {
     ${!s.loc && !s.tfOff ? '<p class="hint">Set your location (Jewish calendar, below) so the tefillin reminder knows when sunset is.</p>' : ''}
     <p class="hint">Each task and event can have its own reminder too, in its Reminder setting.</p>
     ${soon.length ? `<p class="hint"><b>Coming up:</b> ${soon.map((x) => `${esc(when(x.at))} · ${esc(x.title)}`).join('; ')}</p>` : ''}</div></section>`;
+}
+
+// Apple Calendar and Reminders, through the helper on the Mac: how fresh it is, what syncs, and a Refresh.
+function appleCard(s, a, on, cals) {
+  const info = sync.appleInfo(), fresh = sync.appleFresh(), v2 = !!info?.seen;
+  const sw = (name, checked, label, hint = '') => `<label class="calrow"><span class="nm">${label}${hint ? `<span class="hint">${hint}</span>` : ''}</span><input type="checkbox" class="switch" data-change="${name}" ${checked ? 'checked' : ''} aria-label="${label}"></label>`;
+  if (!a && !v2) return `<section class="card"><header><h2>Apple Calendar and Reminders</h2></header><div class="pad"><p>${on ? 'Your Apple Calendar events and Reminders can show up here too. Make a key for your Mac, then follow the steps it shows.' : 'Sign in first. Then your Mac can connect Apple Calendar and Reminders.'}</p>${on ? '<div class="links"><button class="plain" data-act="macKey">Make a Mac key</button></div>' : ''}</div></section>`;
+  const status = !fresh ? '' : fresh.stale
+    ? `<p class="late" role="status">Your Mac last checked in ${esc(ago(fresh.at))}. Changes made in Apple since then are not here yet. They come through once the Mac is awake.</p>`
+    : `<p role="status">${fresh.live ? `Mac checked in ${esc(ago(fresh.at))}` : `Calendar updated ${esc(ago(fresh.at))}`}. ${a?.events?.length || 0} events.</p>`;
+  const lists = info?.lists || [], picked = Array.isArray(s.remLists) ? s.remLists : lists.map((l) => l.id);
+  const rem = !v2 ? '<p class="hint">For Apple Reminders, reinstall the Mac helper (mac/install.sh): the newer helper syncs Reminders both ways and checks in every minute.</p>'
+    : `${sw('remOn', s.remOn, 'Sync with Apple Reminders', 'Apple Reminders stays in charge of these tasks. Your planned times and estimates stay here.')}
+      ${s.remOn && info.access?.reminders === 'denied' ? '<p class="late">Reminders access is off on the Mac: System Settings > Privacy & Security > Reminders > Daily Planner Calendar.</p>' : ''}
+      ${s.remOn && !lists.length && info.access?.reminders !== 'denied' ? '<p class="hint">Waiting for the Mac to list your Reminders lists (click Allow on the Mac if it asks).</p>' : ''}
+      ${s.remOn && lists.length ? `<fieldset><legend>Lists to sync</legend>${lists.map((l) => `<label class="calrow"><span class="dot" style="background:${color(l.color)}"></span><span class="nm" dir="auto">${esc(l.title)}</span><input type="checkbox" class="switch" data-change="remList" value="${esc(l.id)}" ${picked.includes(l.id) ? 'checked' : ''} aria-label="Sync ${esc(l.title)}"></label>`).join('')}</fieldset>
+        <label>New tasks go to <select data-change="remDefault"><option value="">Daily Planner only</option>${lists.filter((l) => picked.includes(l.id)).map((l) => `<option value="${esc(l.id)}" ${s.remDefault === l.id ? 'selected' : ''}>${esc(l.title)} (Reminders)</option>`).join('')}</select></label>` : ''}
+      ${sw('focusOn', s.focusOn, 'Focus Blocks calendar', 'Work sessions you schedule here can go on a Focus Blocks calendar in Apple Calendar. Only events Daily Planner made are ever changed.')}
+      ${(info.notes || []).length ? `<p class="hint"><b>Held back:</b> ${info.notes.map(esc).join('; ')}</p>` : ''}
+      ${(info.errors || []).map((e) => `<p class="late">${esc(e)}</p>`).join('')}`;
+  return `<section class="card"><header><h2>Apple Calendar and Reminders</h2>${v2 && on ? '<button class="plain" data-act="appleRefresh">Refresh</button>' : ''}</header><div class="pad">${status}
+    ${cals.map(([c, k]) => `<label class="calrow"><span class="dot" style="background:${color(k)}"></span><span class="nm" dir="auto">${esc(c)}</span><input type="checkbox" class="switch" data-change="cal" value="${esc(c)}" ${s.hideCals.includes(c) ? '' : 'checked'} aria-label="Show ${esc(c)}"></label>`).join('')}
+    ${sw('remApple', s.remApple, 'Remind me about Apple Calendar events too', 'Off by default, since Apple Calendar already alerts you.')}
+    ${rem}
+    ${on ? `<div class="links"><button class="plain" data-act="macKey">Make a new Mac key</button></div>` : ''}</div></section>`;
 }

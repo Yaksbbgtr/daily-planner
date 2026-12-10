@@ -232,3 +232,68 @@ create table if not exists public.ai_use (
 );
 alter table public.ai_use enable row level security;
 revoke all on public.ai_use from anon, authenticated;
+
+-- Apple Reminders and calendar writing (the `mac` function, called by the Mac helper with its Mac key).
+-- When the helper last checked in (so the app can tell "nothing changed" from "the Mac is asleep"), and what it
+-- reported: Reminders lists, calendars, errors.
+alter table public.apple add column if not exists seen timestamptz;
+alter table public.apple add column if not exists info jsonb;
+-- The last synced copy of each linked record (Apple-owned fields only), for the three-way merge in js/applesync.js.
+-- Kept apart from the records because a deleted record keeps none of its fields. Only the function reads it.
+create table if not exists public.apple_base (
+  user_id uuid not null references auth.users on delete cascade,
+  id text not null,
+  kind text not null check (kind in ('rem', 'cal')),
+  ext text not null,
+  v jsonb not null,
+  primary key (user_id, id)
+);
+alter table public.apple_base enable row level security;
+revoke all on public.apple_base from anon, authenticated;
+
+-- Changes from Apple to the planner's records. A patch sets only the fields Apple owns and only if the record has
+-- not changed since the function read it (u), so an edit made meanwhile in the app is not overwritten; the next
+-- run merges it. A create makes a new record, or brings back one that was deleted. Returns the ids it skipped, so
+-- the function keeps their old base and merges them again next time.
+create or replace function public.apple_patch(who uuid, rows jsonb) returns text[]
+language plpgsql security definer set search_path = public as $$
+declare x jsonb; k integer; skipped text[] := '{}'; now_ms bigint := (extract(epoch from clock_timestamp()) * 1000)::bigint;
+begin
+  if jsonb_typeof(rows) <> 'array' or jsonb_array_length(rows) > 2000 then raise exception 'bad rows'; end if;
+  for x in select * from jsonb_array_elements(rows) loop
+    if x ? 'create' then
+      if length(x -> 'create' ->> 'id') not between 1 and 100 or jsonb_typeof(x -> 'create' -> 'k') <> 'string' then continue; end if;
+      insert into records (user_id, id, u, body, sv)
+      values (who, x -> 'create' ->> 'id', now_ms, (x -> 'create') || jsonb_build_object('u', now_ms), nextval('records_sv'))
+      on conflict (user_id, id) do update set u = greatest(excluded.u, records.u + 1), body = excluded.body || jsonb_build_object('u', greatest(excluded.u, records.u + 1)), sv = excluded.sv
+        where records.body ->> 'del' is not null;
+      get diagnostics k = row_count;
+      if k = 0 then skipped := skipped || (x -> 'create' ->> 'id'); end if;
+    else
+      if coalesce((x ->> 'del')::boolean, false) then
+        update records set u = greatest(now_ms, u + 1), sv = nextval('records_sv'),
+          body = jsonb_build_object('id', id, 'k', body ->> 'k', 'del', 1, 'u', greatest(now_ms, u + 1))
+        where user_id = who and id = x ->> 'id' and u = (x ->> 'u')::bigint and body ->> 'del' is null;
+      else
+        update records set u = greatest(now_ms, u + 1), sv = nextval('records_sv'),
+          body = (body || (x -> 'set')) || jsonb_build_object('u', greatest(now_ms, u + 1))
+        where user_id = who and id = x ->> 'id' and u = (x ->> 'u')::bigint and body ->> 'del' is null;
+      end if;
+      get diagnostics k = row_count;
+      if k = 0 then skipped := skipped || (x ->> 'id'); end if;
+    end if;
+  end loop;
+  return skipped;
+end $$;
+revoke all on function public.apple_patch(uuid, jsonb) from public, anon, authenticated;
+grant execute on function public.apple_patch(uuid, jsonb) to service_role;
+
+-- What the function needs for one person: settings, and every record linked to Apple (deleted ones too, by id).
+create or replace function public.apple_linked(who uuid, ids text[]) returns setof jsonb
+language sql stable security definer set search_path = public as $$
+  select body from records where user_id = who and (
+    id = 'settings' or id = any(ids)
+    or (body ->> 'del' is null and (body ->> 'src' = 'rem' or (body ->> 'k' = 'event' and body ? 'acal' and body ->> 'acal' is not null))))
+$$;
+revoke all on function public.apple_linked(uuid, text[]) from public, anon, authenticated;
+grant execute on function public.apple_linked(uuid, text[]) to service_role;
