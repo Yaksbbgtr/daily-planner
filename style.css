@@ -790,3 +790,10 @@ details.fold > .card > header h2 { display: none; }
 .moretile .nm { font-size: 18px; font-weight: 750; margin-top: auto; }
 .folds details.fold > section.card { background: none !important; box-shadow: none !important; border: 0 !important; margin: 0 !important; }
 .folds details.fold > section.card > header { padding-top: 0; justify-content: flex-end; }
+.nownext .suggest .why { color: var(--soft); font-weight: 500; }
+.nownext .sugbtns { display: flex; gap: 8px; margin-top: 6px; }
+.primary.small { min-height: 38px; padding: 6px 18px; font-size: 15px; }
+.plain.inline { display: inline; min-height: 0; padding: 0 4px; font-size: inherit; }
+.replan .warnrow { color: var(--late); }
+.replan .warnmark { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--late); color: #000; font-weight: 800; flex: none; }
+.top3 li.fit { display: block; }

@@ -17,6 +17,7 @@ import * as notes from './views/notes.js';
 import * as settings from './views/settings.js';
 import * as more from './views/more.js';
 import * as plan from './views/plan.js';
+import * as replan from './replan.js';
 import * as rituals from './rituals.js';
 import * as focus from './focus.js';
 import * as checklist from './checklist.js';
@@ -265,6 +266,8 @@ const ACT = {
   dayStep: (el) => { flush(); today.st.day = D.addDays(today.st.day || D.iso(), +el.dataset.n); render(); },
   planDay: () => rituals.planDay(),
   focusShow: () => focus.show(),
+  replan: () => replan.open(),
+  startFocus: (el) => focus.start(el.dataset.id),
   wrapDay: () => rituals.wrapDay(),
   rollOver: () => rituals.rollOver(),
   pickDay: (el) => { calendar.select(el.dataset.day); render(); $('.cell.sel')?.focus({ preventScroll: true }); },

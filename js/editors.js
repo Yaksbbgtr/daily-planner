@@ -259,6 +259,7 @@ export function editTask(t, { isNew } = {}) {
     <fieldset><legend>Color</legend>${colorField(t.color)}</fieldset>
     <label>Tags <input name="tags" value="${esc((t.tags || []).join(' '))}" placeholder="home school" autocapitalize="off"></label>
     <label class="check"><input type="checkbox" name="star" ${t.star ? 'checked' : ''}> Star this task</label>
+    <label class="check"><input type="checkbox" name="split" ${t.split ? 'checked' : ''}> Can be done in parts (Replan may split it into work sessions)</label>
     <label>Notes <textarea name="notes" rows="3">${esc(t.notes)}</textarea></label>
     ${/^https:\/\/mail\.google\.com\//.test(t.mail || '') ? `<a class="plain mailbtn" href="${esc(t.mail)}" target="_blank" rel="noopener">${glyph('mail')} Open the email</a>` : ''}
     ${isNew ? '' : `<fieldset class="progf"><legend>Progress</legend><div class="prow"><input type="range" name="prog" min="0" max="100" step="1" value="${progOf(t)}" aria-label="Percent done"><output data-pout>${progOf(t)}%</output></div>
@@ -320,7 +321,7 @@ export function editTask(t, { isNew } = {}) {
         const rem = remListRead(f, t);
         const tags = [...new Set(f.tags.value.toLowerCase().match(/[\p{L}\p{N}_-]+/gu) || [])];
         const checklist = subs.map((x) => ({ ...x, t: x.t.trim() })).filter((x) => x.t);
-        store.change(() => store.put({ ...t, ...rem, conflict: null, revived: null, title, due: f.due.value || null, date, time: f.time.value || null, dur: +f.dur.value || null, rule: f.f ? readRepeat(f, t.rule, date) : t.rule || null, star: f.star.checked, tags, notes: f.notes.value.trim(), emoji: f.emoji.value || null, color: f.color.value, checklist, proj: f.proj.value || null, rem: readRem(f), ...(f.prog ? { prog: +f.prog.value || 0, spent: f.__spent() } : {}) }));
+        store.change(() => store.put({ ...t, ...rem, conflict: null, revived: null, title, due: f.due.value || null, date, time: f.time.value || null, dur: +f.dur.value || null, rule: f.f ? readRepeat(f, t.rule, date) : t.rule || null, star: f.star.checked, split: f.split.checked, tags, notes: f.notes.value.trim(), emoji: f.emoji.value || null, color: f.color.value, checklist, proj: f.proj.value || null, rem: readRem(f), ...(f.prog ? { prog: +f.prog.value || 0, spent: f.__spent() } : {}) }));
       },
       del: () => toast('Task deleted', store.change(() => store.remove(t.id))),
     },

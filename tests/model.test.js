@@ -78,3 +78,32 @@ test('Top 3: overdue first, then due today, then what you planned for today, the
   assert.deepEqual(M.topTasks(ts, T).map((t) => t.id), ['late', 'dueToday', 'today']);
   assert.deepEqual(M.topTasks(ts, T, 9).map((t) => t.id), ['late', 'dueToday', 'today', 'star']);
 });
+
+test('scheduler: fits by deadline, never past it, splits only when allowed, never touches fixed time', async () => {
+  const S = await import('../js/schedule.js');
+  const free = { '2026-12-10': [{ s: 600, e: 660 }, { s: 840, e: 900 }], '2026-12-11': [{ s: 540, e: 720 }] };
+  const tasks = [
+    { id: 'big', made: 1, dur: 120, due: '2026-12-11' },
+    { id: 'soon', made: 2, dur: 45, due: '2026-12-10' },
+    { id: 'split', made: 3, dur: 100, due: '2026-12-10', split: true },
+    { id: 'none', made: 4, dur: 30 },
+  ];
+  const out = S.placeTasks({ tasks, free, est: (t) => t.dur, dueOf: (t) => t.due || null, buffer: 0, minBlock: 15 });
+  const by = Object.fromEntries(out.moves.map((m) => [m.id, m]));
+  assert.deepEqual([by.soon.date, by.soon.time], ['2026-12-10', '10:00']);
+  assert.deepEqual([by.big.date, by.big.time], ['2026-12-11', '09:00']);
+  assert.ok(!out.sessions.length && out.cant.some((c) => c.id === 'split'), 'only 75 min left today: the split task cannot be covered by its deadline');
+  assert.deepEqual([by.none?.date, by.none?.time], ['2026-12-10', '14:00'], 'no deadline: the first room left');
+  // With more room the split task gets sessions in two blocks, all before the deadline.
+  const out2 = S.placeTasks({ tasks: [tasks[2]], free, est: (t) => t.dur, dueOf: (t) => t.due, buffer: 0 });
+  assert.deepEqual(out2.sessions.map((x) => [x.date, x.s, x.e]), [['2026-12-10', 600, 660], ['2026-12-10', 840, 880]]);
+});
+
+test('what to do now: the most pressing task that fits, with a reason', async () => {
+  const S = await import('../js/schedule.js');
+  const tasks = [{ id: 'long', made: 1, due: T, dur: 120 }, { id: 'short', made: 2, due: T, dur: 30 }, { id: 'meh', made: 3, dur: 10 }];
+  const r = S.pickNow({ tasks, urgency: (t) => M.urgency(t, T), est: (t) => t.dur, dueOf: M.dueOf, today: T, minsFree: 50, nextTitle: 'Dentist' });
+  assert.equal(r.task.id, 'short');
+  assert.match(r.reason, /due today.*before Dentist/);
+  assert.equal(S.pickNow({ tasks, urgency: (t) => M.urgency(t, T), est: (t) => t.dur, dueOf: M.dueOf, today: T, minsFree: 5 }).fits, false);
+});

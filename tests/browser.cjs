@@ -470,12 +470,28 @@ const srv = http.createServer((q, r) => {
   await mac.evaluate(() => import('./js/rituals.js').then((m) => m.planDay())); await mac.waitForSelector('#sheet[open]');
   await mac.screenshot({ path: shots + '/plan.png' });
   await mac.click('#sheet .primary');
+  // Then Replan opens with proposals: today's flexible work fitted into free time, appointments untouched.
+  await mac.waitForFunction(() => !document.querySelector('#sheet').open); await mac.clock.runFor(600);
+  await mac.waitForSelector('#sheet[aria-label="Replan"][open], #sheet[open] .replan');
+  await mac.screenshot({ path: shots + '/replan.png' });
+  const dentistBefore = await mac.evaluate(() => import('./js/store.js').then((s) => s.all('event').filter((e) => e.title === 'Dentist').map((e) => e.date + e.time)));
+  assert.ok(await mac.locator('#sheet .replan [data-i]:checked').count() > 0, 'there are proposals');
+  await mac.click('#sheet .primary');
+  await mac.waitForFunction(() => /Replanned/.test(document.querySelector('#toast').textContent));
+  const placed = await mac.evaluate(() => import('./js/store.js').then((s) => s.all('task').filter((t) => !t.done && t.date === '2026-11-27' && t.time).map((t) => t.time)));
+  assert.ok(placed.length > 0 && placed.every((t) => t >= '13:20' && t < '15:12'), 'placed in today’s free time before Shabbos prep: ' + placed);
+  assert.deepEqual(await mac.evaluate(() => import('./js/store.js').then((s) => s.all('event').filter((e) => e.title === 'Dentist').map((e) => e.date + e.time))), dentistBefore, 'appointments untouched');
+  // Undo puts everything back.
+  await mac.click('#toast button');
+  assert.equal(await mac.evaluate(() => import('./js/store.js').then((s) => s.all('task').filter((t) => !t.done && t.date === '2026-11-27' && t.time && t.time < '15:00').length)), 0);
   const kept = await mac.evaluate(() => import('./js/store.js').then((s) => [s.get('late1').date, s.get('late2').date]));
   assert.deepEqual(kept, ['2026-11-20', '2026-11-25'], 'nothing moved by default');
   // "Later" clears the planned day and keeps the deadline.
   await mac.evaluate(() => import('./js/rituals.js').then((m) => m.planDay())); await mac.waitForSelector('#sheet[open]');
   await mac.click('#sheet button[data-id="late1"][data-v="later"]');
   await mac.click('#sheet .primary');
+  await mac.waitForFunction(() => !document.querySelector('#sheet').open); await mac.clock.runFor(600);
+  if (await mac.evaluate(() => document.querySelector('#sheet').open)) { await mac.click('#sheet [data-close]'); await mac.waitForFunction(() => !document.querySelector('#sheet').open); }
   const later = await mac.evaluate(() => import('./js/store.js').then((s) => s.get('late1')));
   assert.deepEqual([later.date, later.due], [null, '2026-11-20'], 'Later keeps the deadline');
   await mac.evaluate(() => import('./js/store.js').then((s) => s.change(() => { s.remove('late1'); s.remove('late2'); })));

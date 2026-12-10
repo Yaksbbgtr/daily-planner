@@ -196,9 +196,36 @@ user (deploy, permissions, real devices)
   - In the browser: three tabs; Plan remembering its screen; folds starting closed and being remembered; the Top 3
     contents and order.
 
-### Phase 3 — Intelligent scheduling
-- ⬜ Deterministic scheduling engine (`js/schedule.js`)
-- ⬜ Morning plan in about 2 minutes, What should I do now?, Replan with approval and undo
+### Phase 3: Intelligent scheduling (built 2026-12-10)
+- ✅ Phase 2 deployed 2026-12-10 (version 2026.12.10-3).
+- ✅ **Scheduling engine** (`js/schedule.js placeTasks`). It is deterministic and pure:
+  - Order: earliest deadline first, then urgency.
+  - Each task goes into the first free block that fits, on or before its deadline.
+  - A task past its deadline is placed as soon as possible, and its deadline stays as it is.
+  - It keeps the buffer between items.
+  - Tasks marked "Can be done in parts" (`task.split`) get work sessions across several blocks. These are saved
+    as events (`session: true`, `task: id`) and go to the Focus Blocks calendar when that is on.
+  - Anything that cannot fit before its deadline is reported, not forced.
+  - Fixed appointments only ever count as busy time.
+  - Free time comes from the new `js/daytime.js`, which Today uses as well: working hours, no Shabbos/Yom Tov,
+    and the prep buffer before candle lighting.
+- ✅ **Replan** (`js/replan.js`):
+  - Scope: today's untimed or past-time work, leftovers, overdue tasks, and anything due within 3 days.
+  - Horizon: 7 days.
+  - Proposals are ticked by default; "doesn't fit before its deadline" is shown as a warning with no action;
+    "Move to Later?" starts unticked.
+  - Apply writes everything as one change, and Undo reverses it.
+  - It opens from Top 3, from the overload line ("See what fits"), and automatically after Plan your day, so the
+    morning plan is: choose, then approve the fit.
+- ✅ **What should I do now?** (`schedule.pickNow`). In free time, the Now card names the most pressing task that
+  fits before the next commitment, says why ("it is due today, and it fits in the 50 min you have before Dentist"),
+  and offers Start (focus timer) or Open.
+- ✅ Claude is still used only for reading text and for estimates. The scheduling has no AI in it.
+- Tests:
+  - Unit: placement (deadline order, never after a deadline, splitting only when allowed, leftover room) and the
+    pick-now reason.
+  - Browser: Replan after the morning plan places work inside today's free time and before the Shabbos prep
+    cutoff, leaves appointments untouched, and Undo restores everything.
 
 ### Phase 4 — Execution
 - ⬜ Focus mode: stopwatch and countdown, Extend, estimate vs actual, learned estimates

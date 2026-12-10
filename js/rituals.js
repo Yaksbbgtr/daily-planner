@@ -43,6 +43,8 @@ export function planDay() {
         store.put({ id: 'plan:' + today, k: 'mark' });
       });
       toast('Your day is planned', undo);
+      // Then fit today's work into the free time, as proposals (Replan). The sheet closes first.
+      setTimeout(() => import('./replan.js').then((r) => { if (r.proposals().length) r.open(); }), 450);
     } },
   });
 }

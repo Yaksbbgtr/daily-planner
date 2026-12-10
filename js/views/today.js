@@ -11,6 +11,7 @@ import { ready as aiReady } from '../ai.js';
 import * as M from '../model.js';
 import * as S from '../schedule.js';
 import * as sync from '../sync.js';
+import { dayTime } from '../daytime.js';
 import { ago } from './settings.js';
 
 export const st = { day: null };
@@ -77,36 +78,7 @@ function glance(day, today, P) {
   return `<div class="glance">${nowNext(day, today, P)}${sun}</div>`;
 }
 
-// Everything about one day's time: what is fixed, what is free, what is planned. Today's cards share it.
-function dayPlan(day, today) {
-  const evs = eventsOn(day);
-  const tasks = store.all('task').filter((t) => t.date === day && (!t.done || D.iso(new Date(t.done)) >= day)).sort(taskSort);
-  const anytime = [...evs.filter((e) => !e.time && !(e.cont && e.end)), ...tasks.filter((t) => !t.time)];
-  const timed = [
-    ...evs.filter((e) => e.time || (e.cont && e.end)).map((e) => ({ kind: 'event', at: e.time || '00:00', end: e.end, e })),
-    ...tasks.filter((t) => t.time).map((t) => ({ kind: 'task', at: t.time, end: t.dur ? D.addMinutes(t.time, t.dur) : null, t })),
-  ];
-  // Sunrise, sunset and candle lighting sit in the day as markers.
-  const z = J.zmanim(day);
-  if (z) {
-    const pick = { sunrise: 'sunrise', sunset: 'sunset' };
-    for (const x of z) if (pick[x.id]) timed.push({ kind: 'zman', at: hm(x.at), name: x.name, emoji: pick[x.id], when: x.at });
-    for (const x of J.day(day).items) if (x.at && (x.kind === 'candles' || x.kind === 'ends')) timed.push({ kind: 'zman', at: hm(x.at), name: x.text, emoji: 'candle', when: x.at, holy: true });
-  }
-  const nowM = day === today ? new Date().getHours() * 60 + new Date().getMinutes() : null;
-  // Free time you could use: within your working hours, from now on today, around everything timed (with the
-  // buffer), on days that are not Shabbos or Yom Tov.
-  const W = S.workOf(store.settings());
-  const busy = timed.filter((x) => x.kind !== 'zman' && !(x.kind === 'task' && x.t.done)).map((x) => (x.kind === 'event'
-    ? (x.e.time ? S.stretch(x.e.time, x.e.end, 30) : { s: 0, e: mins(x.e.end) })
-    : S.stretch(x.at, null, M.leftOf(x.t).min)));
-  // Erev Shabbos and Yom Tov: free time ends an hour (prepMin) before candle lighting, to get ready.
-  const candles = J.day(day).items.find((x) => x.kind === 'candles' && x.at);
-  const prep = Number.isFinite(store.settings().prepMin) ? store.settings().prepMin : 60;
-  const from = Math.max(mins(W.dayStart), nowM ?? 0), to = Math.min(mins(W.dayEnd), candles ? mins(hm(candles.at)) - prep : 1440);
-  const free = day < today || J.isRestDay(day) ? [] : S.freeBlocks(busy, { from: Math.ceil(from / 5) * 5, to, buffer: W.buffer, min: W.minBlock });
-  return { evs, tasks, anytime, timed, busy, free, nowM };
-}
+const dayPlan = (day, today) => dayTime(day, today);
 
 function timeline(day, today, P = dayPlan(day, today), skip = new Set()) {
   const { free, nowM } = P;
@@ -148,7 +120,14 @@ function nowNext(day, today, P) {
     else if (live) { const it = live.e || live.t; nowHtml = `<button class="nowrow live" ${live.e ? `data-act="openEvent" data-id="${esc(live.e.id)}" data-day="${live.d}" ${live.e.occ ? `data-occ="${live.e.occ}"` : ''}` : `data-act="editTask" data-id="${esc(live.t.id)}"`}><span class="lbl">Now · until ${esc(D.time(hm(new Date(live.end))))}</span><span class="nt" dir="auto">${esc(it.title || 'Untitled')}</span></button>`; }
     else {
       const b = P.free.find((b) => b.s <= P.nowM + 5 && b.e > P.nowM);
-      if (b) nowHtml = `<button class="nowrow free" data-act="quickAdd" data-kind="task" data-date="${day}" data-time="${S.hhmm(Math.ceil(P.nowM / 5) * 5)}"><span class="lbl">Now · free</span><span class="nt">${esc(span(b.e - P.nowM))} until ${esc(D.time(S.hhmm(b.e)))}</span><span class="lbl">Tap to add something</span></button>`;
+      if (b) {
+        // What should I do now? The most pressing task that fits in this free time, and why.
+        const nxt = x && x.d === today ? x : null;
+        const pick = S.pickNow({ tasks: store.all('task'), urgency: (t) => (t.date === today && t.time ? 0 : M.urgency(t, today)), est: (t) => M.leftOf(t).min, dueOf: M.dueOf, today, minsFree: b.e - P.nowM, nextTitle: nxt ? (nxt.e || nxt.t).title : null, span });
+        nowHtml = pick
+          ? `<div class="nowrow free suggest"><span class="lbl">Now · ${esc(span(b.e - P.nowM))} free · what to do</span><span class="nt" dir="auto">${esc(pick.task.title)}</span><span class="lbl why">Because ${esc(pick.reason)}.</span><span class="sugbtns"><button class="primary small" data-act="startFocus" data-id="${esc(pick.task.id)}">Start</button><button class="plain" data-act="editTask" data-id="${esc(pick.task.id)}">Open</button></span></div>`
+          : `<button class="nowrow free" data-act="quickAdd" data-kind="task" data-date="${day}" data-time="${S.hhmm(Math.ceil(P.nowM / 5) * 5)}"><span class="lbl">Now · free</span><span class="nt">${esc(span(b.e - P.nowM))} until ${esc(D.time(S.hhmm(b.e)))}</span><span class="lbl">Tap to add something</span></button>`;
+      }
     }
   }
   const nx = x && !(x.at <= now && x.end && x.end > now) ? x : null;
@@ -169,9 +148,9 @@ function focusCard(day, today, P, top) {
   const todays = store.all('task').filter((t) => !t.done && t.date === today && !t.time);
   const planned = todays.reduce((n, t) => n + M.leftOf(t).min, 0), guessed = todays.filter((t) => M.estOf(t).guess).length;
   const over = planned - freeMin;
-  const fit = `<li class="fit ${over > 0 ? 'late' : ''}" role="status">${freeMin ? `<b>${esc(span(freeMin))}</b> free${J.isRestDay(today) ? '' : ' to work'} today` : 'No free working time left today'}${planned ? ` · <b>${esc(span(planned))}</b> of tasks planned${guessed ? ` (${guessed} guessed)` : ''}` : ''}${over > 0 ? `. That is ${esc(span(over))} more than you have.` : ''}</li>`;
+  const fit = `<li class="fit ${over > 0 ? 'late' : ''}" role="status">${freeMin ? `<b>${esc(span(freeMin))}</b> free${J.isRestDay(today) ? '' : ' to work'} today` : 'No free working time left today'}${planned ? ` · <b>${esc(span(planned))}</b> of tasks planned${guessed ? ` (${guessed} guessed)` : ''}` : ''}${over > 0 ? `. That is ${esc(span(over))} more than you have. <button class="plain inline" data-act="replan">See what fits</button>` : ''}</li>`;
   if (!top.length) return `<section class="card top3"><header><h2>Top 3</h2></header><ul class="rows">${fit}</ul><p class="empty">Nothing pressing. Star a task or give it a deadline and it shows up here.</p></section>`;
-  return `<section class="card top3"><header><h2>Top 3</h2><a class="plain" href="#/tasks">All tasks</a></header><ul class="rows">${fit}${top.map((t) => taskRow(t)).join('')}</ul></section>`;
+  return `<section class="card top3"><header><h2>Top 3</h2><button class="plain" data-act="replan">Replan</button><a class="plain" href="#/tasks">All</a></header><ul class="rows">${fit}${top.map((t) => taskRow(t)).join('')}</ul></section>`;
 }
 
 // Less important things, folded away until opened (the app keeps them open or closed across redraws).
