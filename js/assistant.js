@@ -1,5 +1,6 @@
 // Ask Claude: a conversation about your whole planner. Claude answers, and when you ask for changes it proposes
 // them; nothing changes until you tap Apply, and one Undo takes all of it back.
+import { describe as describeRule } from './recur.js';
 import * as D from './dates.js';
 import * as store from './store.js';
 import * as ai from './ai.js';
@@ -16,11 +17,12 @@ const when = (a) => [a.date ? D.friendly(a.date) : '', a.time ? D.time(a.time) +
 export function describe(a) {
   const name = (a.title || store.get(a.id)?.title || '').trim();
   if (a.op === 'done') return `Check off “${name}”`;
-  if (a.op === 'add') return `Add ${a.kind === 'event' ? 'event' : 'task'} “${name}”${when(a) ? ' · ' + when(a) : ''}${a.steps?.length ? ` · ${a.steps.length} steps` : ''}`;
+  if (a.op === 'add') return `Add ${a.kind === 'event' ? 'event' : 'task'} “${name}”${when(a) ? ' · ' + when(a) : ''}${a.rule ? ' · ' + describeRule(a.rule) : ''}${a.steps?.length ? ` · ${a.steps.length} steps` : ''}`;
   const cur = store.get(a.id), bits = [];
   if (a.title && a.title !== cur.title) bits.push(`rename to “${a.title}”`);
   if (a.date || a.time) bits.push(`work on it ${when(a) || when({ ...cur, ...a })}`);
   if (a.due) bits.push(`deadline ${D.friendly(a.due)}`);
+  if (a.rule) bits.push(`repeat ${describeRule(a.rule).toLowerCase()}`);
   if (a.dur) bits.push(`${a.dur} min`);
   if (a.star !== null && a.star !== !!cur.star) bits.push(a.star ? 'star it' : 'unstar it');
   if (a.steps?.length) bits.push(`add ${a.steps.length} steps`);

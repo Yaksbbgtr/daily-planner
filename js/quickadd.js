@@ -51,6 +51,14 @@ export function parse(text, today = iso()) {
       const days = [...new Set((m[1].toLowerCase().match(/[a-z]+/g) || []).filter((w) => w in DAY).map((w) => DAY[w]))].sort();
       every('weekly', 1, days);
     })
+    // "for Tuesdays and Thursdays", "on Mondays", "Sundays, Tuesdays & Thursdays": plural days repeat every week.
+    || take(new RegExp(`\\s(?:(?:on|for)\\s+)?((?:(?:${LONG})s?(?:\\s*(?:,|and|&)\\s*|(?=[\\s,.])))+)(?=[\\s,.])`, 'i'), (m) => {
+      const words = (m[1].toLowerCase().match(/[a-z]+/g) || []).filter((w) => w !== 'and');
+      if (!words.some((w) => /s$/.test(w) && DAY[w.slice(0, -1)] !== undefined)) return false;
+      const days = [...new Set(words.map((w) => (w in DAY ? w : w.slice(0, -1))).filter((w) => w in DAY).map((w) => DAY[w]))].sort();
+      if (!days.length) return false;
+      every('weekly', 1, days);
+    })
     || take(/\severy\s+(other|\d{1,2})\s+(day|week|month|year)s?(?=\s)/i, (m) => {
       const n = m[1].toLowerCase() === 'other' ? 2 : +m[1];
       if (!n) return false;

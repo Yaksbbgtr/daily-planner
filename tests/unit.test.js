@@ -177,8 +177,8 @@ test('what Claude sends back is checked before it is added', async () => {
     { kind: 'meeting', title: 'Call mom', date: '2026-11-27', time: null },
   ]);
   assert.deepEqual(out, [
-    { kind: 'event', title: 'Dentist', date: null, time: '15:00', end: null, star: false, tags: ['health'], notes: '' },
-    { kind: 'task', title: 'Call mom', date: '2026-11-27', time: null, end: null, star: false, tags: [], notes: '' },
+    { kind: 'event', title: 'Dentist', date: null, time: '15:00', end: null, star: false, tags: ['health'], notes: '', rule: null },
+    { kind: 'task', title: 'Call mom', date: '2026-11-27', time: null, end: null, star: false, tags: [], notes: '', rule: null },
   ]);
   assert.deepEqual(clean(null), []);
 });
@@ -213,4 +213,18 @@ test('new one-time events go to Apple Calendar when that is automatic, and a cho
   store.change(() => store.put({ ...store.get('ev-a'), acal: null }));
   assert.equal(store.get('ev-a').acal, null, 'editing it later keeps the choice');
   store.change(() => store.setSettings({ acalAuto: null }));
+});
+
+test('quick add and Claude: “for Tuesdays and Thursdays” repeats weekly on those days', async () => {
+  const p = (s) => parse(s, '2026-12-10'); // a Thursday
+  let x = p('Gym for tuesdays and thursdays');
+  assert.deepEqual([x.title, x.rule, x.date], ['Gym', { f: 'weekly', n: 1, days: [2, 4] }, '2026-12-10']);
+  x = p('Shiur on mondays 8pm');
+  assert.deepEqual([x.title, x.rule.days, x.date, x.time], ['Shiur', [1], '2026-12-14', '20:00']);
+  assert.deepEqual(p('Practice tuesdays, thursdays & sundays').rule.days, [0, 2, 4]);
+  assert.equal(p('Lunch on tuesday').rule, null, 'one Tuesday is not a repeat');
+  const ai = await import('../js/ai.js');
+  assert.deepEqual(ai.cleanRepeat({ f: 'weekly', n: 1, days: [4, 2, 9, 2] }), { f: 'weekly', n: 1, days: [2, 4] });
+  assert.equal(ai.cleanRepeat({ f: 'hourly' }), null);
+  assert.equal(ai.firstDay('2026-12-09', { f: 'weekly', days: [2, 4] }), '2026-12-10');
 });

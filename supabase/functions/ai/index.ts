@@ -13,6 +13,18 @@ const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body)
 const KEY = Deno.env.get('ANTHROPIC_API_KEY');
 const claude = KEY ? new Anthropic({ apiKey: KEY }) : null;
 
+// A repeat: every n days/weeks/months/years; for weekly, the weekdays (0 Sunday .. 6 Saturday).
+const REPEAT = {
+  type: ['object', 'null'],
+  additionalProperties: false,
+  required: ['f', 'n', 'days'],
+  description: 'How it repeats, e.g. Tuesdays and Thursdays = {f: weekly, n: 1, days: [2, 4]}. Null if it does not repeat.',
+  properties: {
+    f: { type: 'string', enum: ['daily', 'weekly', 'monthly', 'yearly'] },
+    n: { type: 'integer', description: 'Every n (1 = every)' },
+    days: { type: ['array', 'null'], items: { type: 'integer' }, description: 'Weekly only: 0 = Sunday ... 6 = Saturday' },
+  },
+} as const;
 const ITEMS = {
   type: 'object',
   additionalProperties: false,
@@ -23,7 +35,7 @@ const ITEMS = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['kind', 'title', 'date', 'time', 'end', 'star', 'tags', 'notes'],
+        required: ['kind', 'title', 'date', 'time', 'end', 'star', 'tags', 'notes', 'repeat'],
         properties: {
           kind: { type: 'string', enum: ['task', 'event'] },
           title: { type: 'string' },
@@ -33,6 +45,7 @@ const ITEMS = {
           star: { type: 'boolean' },
           tags: { type: 'array', items: { type: 'string' } },
           notes: { type: 'string' },
+          repeat: REPEAT,
         },
       },
     },
@@ -57,7 +70,7 @@ const ASSIST = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['op', 'id', 'kind', 'title', 'date', 'time', 'end', 'dur', 'due', 'star', 'notes', 'steps', 'proj'],
+        required: ['op', 'id', 'kind', 'title', 'date', 'time', 'end', 'dur', 'due', 'star', 'notes', 'steps', 'proj', 'repeat'],
         properties: {
           op: { type: 'string', enum: ['add', 'update', 'done'] },
           id: { ...N('string'), description: 'For update and done: the id from the planner. Null for add.' },
@@ -72,6 +85,7 @@ const ASSIST = {
           notes: N('string'),
           steps: { type: ['array', 'null'], items: { type: 'string' }, description: 'Subtasks for a task' },
           proj: { ...N('string'), description: 'Project id' },
+          repeat: { ...REPEAT, description: 'Set to make it repeat (e.g. "on Tuesdays and Thursdays"); null to leave the repeat as it is.' },
         },
       },
     },

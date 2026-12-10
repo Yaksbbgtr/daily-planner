@@ -82,6 +82,19 @@ export function context(focus = null, today = D.iso()) {
 }
 
 // Only real ids, only sensible values, and nothing Claude may not touch.
+// A repeat from Claude, checked: only the shapes the planner's repeat rules know.
+export function cleanRepeat(x) {
+  if (!x || !['daily', 'weekly', 'monthly', 'yearly'].includes(x.f)) return null;
+  const n = Number.isInteger(x.n) && x.n >= 1 && x.n <= 99 ? x.n : 1;
+  const days = x.f === 'weekly' && Array.isArray(x.days) ? [...new Set(x.days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort() : [];
+  return { f: x.f, n, ...(days.length ? { days } : {}) };
+}
+// A repeating item starts on a day the repeat covers (Tuesdays and Thursdays starting on a Wednesday starts Thursday).
+export function firstDay(date, rule) {
+  let d = date;
+  if (rule?.days?.length) for (let i = 0; i < 7 && !rule.days.includes(D.dow(d)); i++) d = D.addDays(d, 1);
+  return d;
+}
 export function cleanActions(list) {
   const out = [];
   for (const a of (Array.isArray(list) ? list : []).slice(0, 40)) {
@@ -101,7 +114,7 @@ export function cleanActions(list) {
       star: typeof a.star === 'boolean' ? a.star : null,
       notes: typeof a.notes === 'string' ? a.notes.slice(0, 2000) : null,
       steps: Array.isArray(a.steps) ? a.steps.map((x) => String(x).trim().slice(0, 200)).filter(Boolean).slice(0, 15) : null,
-      proj,
+      proj, rule: cleanRepeat(a.repeat),
     });
   }
   return out.map((a) => ({ ...a, warn: problems(a) }));
@@ -139,6 +152,8 @@ export function apply(a, fallbackDay = D.iso()) {
     // Moving a task's work time never moves its deadline.
     const r = was0.k === 'task' ? M.fixDue(was0) : { ...was0 };
     for (const k of ['title', 'date', 'time', 'dur', 'notes', 'proj', 'due']) if (a[k] !== null && a[k] !== undefined) r[k] = a[k];
+    // Apple Reminders tasks repeat in Apple, so a repeat is only set on the planner's own items.
+    if (a.rule && r.src !== 'rem') { r.rule = a.rule; r.date = firstDay(r.date || fallbackDay, a.rule); }
     if (a.star !== null) r.star = a.star;
     if (r.k === 'event' && a.end) r.end = a.end;
     // An event moved to a new time keeps its length.
@@ -148,8 +163,8 @@ export function apply(a, fallbackDay = D.iso()) {
     return [r];
   }
   const id = store.uid(), made = Date.now();
-  if (a.kind === 'event') return [{ id, k: 'event', made, title: a.title, date: a.date || fallbackDay, time: a.time, end: a.time ? a.end || D.addMinutes(a.time, a.dur || 60) : null, rule: null, color: '#ff8a5c', loc: '', notes: a.notes || '' }];
-  return [{ id, k: 'task', made, title: a.title, due: a.due || null, date: a.date || (a.time ? fallbackDay : null), time: a.time, dur: a.dur, rule: null, star: !!a.star, tags: [], notes: a.notes || '', checklist: steps || [], proj: a.proj, done: null }];
+  if (a.kind === 'event') return [{ id, k: 'event', made, title: a.title, date: a.rule ? firstDay(a.date || fallbackDay, a.rule) : a.date || fallbackDay, time: a.time, end: a.time ? a.end || D.addMinutes(a.time, a.dur || 60) : null, rule: a.rule || null, color: '#ff8a5c', loc: '', notes: a.notes || '' }];
+  return [{ id, k: 'task', made, title: a.title, due: a.due || null, date: a.rule ? firstDay(a.date || fallbackDay, a.rule) : a.date || (a.time ? fallbackDay : null), time: a.time, dur: a.dur, rule: a.rule || null, star: !!a.star, tags: [], notes: a.notes || '', checklist: steps || [], proj: a.proj, done: null }];
 }
 
 // Asks the function whether Claude is set up for this account.
@@ -173,5 +188,6 @@ export function clean(items) {
     star: x?.star === true,
     tags: (Array.isArray(x?.tags) ? x.tags : []).map((t) => String(t).toLowerCase().replace(/^#/, '').replace(/[^\p{L}\p{N}_-]/gu, '')).filter(Boolean).slice(0, 5),
     notes: String(x?.notes || '').slice(0, 2000),
+    rule: cleanRepeat(x?.repeat),
   })).filter((x) => x.title);
 }

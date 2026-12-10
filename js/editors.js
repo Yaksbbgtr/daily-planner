@@ -142,11 +142,12 @@ function build(text, picked, date, at = null) {
 }
 function fromClaude(x, date) {
   const id = store.uid(), made = Date.now();
-  if (x.kind === 'event') return { id, k: 'event', made, title: x.title, date: x.date || date || D.iso(), time: x.time, end: x.time ? x.end || D.addMinutes(x.time, 60) : null, rule: null, color: COLORS[0], loc: '', notes: x.notes };
-  return { id, k: 'task', made, title: x.title, date: x.date || (x.time ? date || D.iso() : null), time: x.time, rule: null, star: x.star, tags: x.tags, notes: x.notes, done: null };
+  if (x.rule) x = { ...x, date: ai.firstDay(x.date || date || D.iso(), x.rule) };
+  if (x.kind === 'event') return { id, k: 'event', made, title: x.title, date: x.date || date || D.iso(), time: x.time, end: x.time ? x.end || D.addMinutes(x.time, 60) : null, rule: x.rule || null, color: COLORS[0], loc: '', notes: x.notes };
+  return { id, k: 'task', made, title: x.title, date: x.date || (x.time ? date || D.iso() : null), time: x.time, rule: x.rule || null, star: x.star, tags: x.tags, notes: x.notes, done: null };
 }
 function summary({ kind, rec }) {
-  if (!rec.title) return 'Dates, times, “by Friday”, “takes an hour”, #tags, “every Monday” and ! are understood.';
+  if (!rec.title) return 'Dates, times, “by Friday”, “takes an hour”, #tags, “Tuesdays and Thursdays”, “every Monday” and ! are understood.';
   if (kind === 'note') return 'Saved as a note';
   const bits = rec.due ? [`due ${D.friendly(rec.due)}${rec.dueTime ? ' ' + D.time(rec.dueTime) : ''}`] : [rec.date ? D.friendly(rec.date) : 'No date'];
   if (rec.due && rec.date) bits.push(`work on it ${D.friendly(rec.date)}`);
