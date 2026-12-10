@@ -44,7 +44,14 @@ function write(rec) {
   recs[rec.id] = { ...rec, u: Math.max(Date.now(), (prev?.u || 0) + 1) };
   writeHook(rec.id);
 }
-export function put(rec) { write(rec); if (!txn) { save(); emit('local'); } }
+// New one-time events also go to Apple Calendar when that is switched on (Settings: acalAuto, a calendar id).
+// An event saved with acal already set, even to nothing, keeps that choice.
+const autoCal = (rec) => {
+  if (rec.k !== 'event' || recs[rec.id] || Object.hasOwn(rec, 'acal') || rec.rule || (rec.endDate && rec.endDate > rec.date)) return rec;
+  const cal = recs.settings?.acalAuto;
+  return cal ? { ...rec, acal: cal } : rec;
+};
+export function put(rec) { write(autoCal(rec)); if (!txn) { save(); emit('local'); } }
 export function remove(id) {
   const r = recs[id];
   if (!r) return;

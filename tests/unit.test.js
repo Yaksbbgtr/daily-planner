@@ -197,3 +197,20 @@ test('quick add: deadlines and how long things take', () => {
   assert.equal(p('Buy 2 m rope').dur, null);
   assert.equal(p('Plan trip takes half an hour').dur, 30);
 });
+
+test('new one-time events go to Apple Calendar when that is automatic, and a choice is kept', () => {
+  store.change(() => store.setSettings({ acalAuto: 'CAL1' }));
+  store.change(() => {
+    store.put({ id: 'ev-a', k: 'event', title: 'Lunch', date: '2026-12-11', time: '12:00' });
+    store.put({ id: 'ev-b', k: 'event', title: 'Shiur', date: '2026-12-11', rule: { f: 'weekly', n: 1 } });
+    store.put({ id: 'ev-c', k: 'event', title: 'Not this one', date: '2026-12-11', acal: null });
+    store.put({ id: 'ev-d', k: 'event', title: 'Trip', date: '2026-12-11', endDate: '2026-12-13' });
+  });
+  assert.equal(store.get('ev-a').acal, 'CAL1');
+  assert.equal(store.get('ev-b').acal, undefined, 'repeating stays here');
+  assert.equal(store.get('ev-c').acal, null, 'an explicit no stays no');
+  assert.equal(store.get('ev-d').acal, undefined, 'multi-day stays here');
+  store.change(() => store.put({ ...store.get('ev-a'), acal: null }));
+  assert.equal(store.get('ev-a').acal, null, 'editing it later keeps the choice');
+  store.change(() => store.setSettings({ acalAuto: null }));
+});

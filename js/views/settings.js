@@ -114,6 +114,7 @@ function appleCard(s, a, on, cals) {
       ${(info.errors || []).map((e) => `<p class="late">${esc(e)}</p>`).join('')}`;
   return `<section class="card"><header><h2>Apple Calendar and Reminders</h2>${v2 && on ? '<button class="plain" data-act="appleRefresh">Refresh</button>' : ''}</header><div class="pad">${status}
     ${cals.map(([c, k]) => `<label class="calrow"><span class="dot" style="background:${color(k)}"></span><span class="nm" dir="auto">${esc(c)}</span><input type="checkbox" class="switch" data-change="cal" value="${esc(c)}" ${s.hideCals.includes(c) ? '' : 'checked'} aria-label="Show ${esc(c)}"></label>`).join('')}
+    ${v2 && (info.cals || []).length ? `<label>Put Daily Planner events in Apple Calendar <select data-change="acalAuto"><option value="">No, only ones I choose</option>${info.cals.map((c) => `<option value="${esc(c.id)}" ${s.acalAuto === c.id ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}</select></label><p class="hint">New one-time events go there by themselves, and switching this on adds your upcoming ones too. Repeating and multi-day events stay here.</p>` : ''}
     ${sw('remApple', s.remApple, 'Remind me about Apple Calendar events too', 'Off by default, since Apple Calendar already alerts you.')}
     ${rem}
     ${on ? `<div class="links"><button class="plain" data-act="macKey">Make a new Mac key</button></div>` : ''}</div></section>`;

@@ -510,6 +510,14 @@ const CHANGE = {
   remOn: (el) => store.setSettings({ remOn: el.checked, refreshAt: Date.now() }),
   remApple: (el) => store.setSettings({ remApple: el.checked }),
   focusOn: (el) => store.setSettings({ focusOn: el.checked, refreshAt: Date.now() }),
+  // Turning on automatic Apple Calendar also sends upcoming one-time events that have not been given a choice yet.
+  acalAuto: (el) => {
+    const cal = el.value || null;
+    const today = D.iso();
+    const up = cal ? store.all('event').filter((e) => !e.rule && !(e.endDate && e.endDate > e.date) && !e.acal && !Object.hasOwn(e, 'acal') && (e.endDate || e.date) >= today) : [];
+    const undo = store.change(() => { store.setSettings({ acalAuto: cal, refreshAt: Date.now() }); up.forEach((e) => store.put({ ...e, acal: cal })); });
+    if (up.length) toast(`Sending ${up.length} upcoming event${up.length === 1 ? '' : 's'} to Apple Calendar`, undo);
+  },
   remDefault: (el) => store.setSettings({ remDefault: el.value || null }),
   remList: (el) => {
     const all = (sync.appleInfo()?.lists || []).map((l) => l.id), cur = store.settings().remLists;

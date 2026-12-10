@@ -76,7 +76,7 @@ Deno.serve(async (req) => {
   // Calendar events the planner owns, within the window the helper reads (31 days back, a year ahead).
   if (Array.isArray(body.events)) {
     const lo = new Date(now - 30 * 864e5).toISOString().slice(0, 10), hi = new Date(now + 365 * 864e5).toISOString().slice(0, 10);
-    const mine = recs.filter((r) => r.id !== 'settings' && ((r.del && base.cal[r.id]) || (r.k === 'event' && r.acal && !r.rule && isDay(r.date) && (r.date as string) >= lo && (r.date as string) <= hi)));
+    const mine = recs.filter((r) => r.id !== 'settings' && ((r.del && base.cal[r.id]) || (r.k === 'event' && r.acal && !r.rule && !(isDay(r.endDate) && (r.endDate as string) > (r.date as string)) && isDay(r.date) && (r.date as string) >= lo && (r.date as string) <= hi)));
     await merge('cal', body.events.slice(0, 5000), !!body.calComplete, null, mine);
   }
 

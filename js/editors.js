@@ -332,7 +332,8 @@ export function editTask(t, { isNew } = {}) {
 function acalField(e) {
   const cals = (sync.appleInfo()?.cals || []).filter((c) => c.id);
   if (!sync.appleInfo()?.seen || !cals.length) return '';
-  return `<label>Also in Apple Calendar <select name="acal"><option value="">No</option>${cals.map((c) => `<option value="${esc(c.id)}" ${e.acal === c.id ? 'selected' : ''}>${esc(c.title)}${c.focus ? ' (focus blocks)' : ''}</option>`).join('')}</select></label>${e.acal && e.rule ? '<p class="hint">Repeating events stay here only.</p>' : ''}`;
+  const cur = Object.hasOwn(e, 'acal') ? e.acal : store.everything()[e.id] ? null : store.settings().acalAuto;
+  return `<label>Also in Apple Calendar <select name="acal"><option value="">No</option>${cals.map((c) => `<option value="${esc(c.id)}" ${cur === c.id ? 'selected' : ''}>${esc(c.title)}${c.focus ? ' (focus blocks)' : ''}</option>`).join('')}</select></label>${e.acal && e.rule ? '<p class="hint">Repeating events stay here only.</p>' : ''}`;
 }
 export function editEvent(e, { isNew, occ } = {}) {
   const repeats = !isNew && !!e.rule;
