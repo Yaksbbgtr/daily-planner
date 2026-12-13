@@ -29,8 +29,8 @@ import * as notify from './notify.js';
 const HEX = /^#[0-9a-f]{6}$/i;
 const lum = (h) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 const darkMQ = matchMedia('(prefers-color-scheme: dark)');
-// Looks from before count as Light (Daylight) or Dark (Dusk, Gold, Ocean).
-const modeOf = (t) => (t === 'auto' ? 'auto' : t === 'light' || t === 'daylight' ? 'light' : 'dark');
+// Nothing chosen yet means Auto, following the system (dark-mode.md › Best practices). Looks from before count as Light (Daylight) or Dark (Dusk, Gold, Ocean).
+const modeOf = (t) => (!t || t === 'auto' ? 'auto' : t === 'light' || t === 'daylight' ? 'light' : 'dark');
 export function applyTheme(t, own = store.local.get('colors') || {}) {
   const pick = modeOf(t);
   const dark = pick === 'auto' ? darkMQ.matches : pick === 'dark';

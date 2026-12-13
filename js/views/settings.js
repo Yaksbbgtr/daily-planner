@@ -31,7 +31,7 @@ const colorRow = (name, label, list, cur) => {
   </div></fieldset>`;
 };
 // Light, Dark or Auto; looks from before (Dusk, Daylight, Gold, Ocean) count as Dark or Light.
-const themePick = () => { const t = store.local.get('theme') || store.settings().theme; return t === 'auto' ? 'auto' : t === 'light' || t === 'daylight' ? 'light' : 'dark'; };
+const themePick = () => { const t = store.local.get('theme') || store.settings().theme; return !t || t === 'auto' ? 'auto' : t === 'light' || t === 'daylight' ? 'light' : 'dark'; };
 export function render() {
   const s = store.settings(), a = sync.apple(), on = !!sync.state.user;
   const opt = (v, t, cur) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${t}</option>`;
@@ -40,7 +40,7 @@ export function render() {
   return `<header class="bar"><div class="crumb"><a class="roundbtn" href="#/today" aria-label="Back to Today">${icon('left')}</a><h1>Settings</h1></div></header><div class="narrow">
   <section class="card"><header><h2>Colors</h2></header><div class="pad">
     <fieldset class="mode"><legend>Appearance</legend><div class="seg wide three" role="radiogroup" aria-label="Appearance">${[['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']].map(([v, n]) => `<label><input type="radio" name="theme" value="${v}" data-change="theme" ${themePick() === v ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div>
-    <p class="hint">Auto matches your phone or Mac: light by day, dark when it is dark.</p></fieldset>
+    <p class="hint">Auto (recommended) matches your phone or Mac, so it changes when they do.</p></fieldset>
     ${colorRow('accent', 'Accent color', ACCENTS, s.accent)}
     ${s.accent ? '<button class="plain" data-act="resetColors">Use the default color</button>' : ''}</div></section>
   <section class="card"><header><h2>Checklists</h2></header><div class="pad"><p class="hint">The daily checklist on Today has Morning, Afternoon, Evening and Night. Add checklists of your own (like Workout or Shabbos prep); they come back fresh each day too.</p>${myChecklists().map((c) => `<button class="calrow ckrow" data-act="editCkList" data-id="${esc(c.id)}"><span class="ckic" aria-hidden="true">${glyph(c.emoji || 'list-todo')}</span><span class="nm" dir="auto">${esc(c.title)}</span><span class="hint">${((n) => `${n} item${n === 1 ? '' : 's'}`)(store.all('routine').filter((r) => !r.del && r.part === c.id).length)}</span>${icon('right')}</button>`).join('')}<div class="links"><button class="plain" data-act="editCkList">+ New checklist</button></div></div></section>

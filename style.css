@@ -831,7 +831,7 @@ dialog form > header h2 { min-width: 0; overflow: hidden; text-overflow: ellipsi
   :root, [data-theme] { --soft: color-mix(in srgb, var(--ink) 85%, var(--bg)); --faint: color-mix(in srgb, var(--ink) 70%, var(--bg)); --line: color-mix(in srgb, var(--ink) 30%, transparent); }
 }
 .timeline .gap .plain { color: var(--soft); }
-[data-theme=daylight] .plain { background: var(--btn-bg, color-mix(in srgb, var(--btn-ink, var(--accent)) 9%, transparent)); }
+[data-theme=daylight] .plain { background: var(--btn-bg, color-mix(in srgb, var(--btn-ink, var(--accent)) 6%, transparent)); }
 
 /* Settings > Colors: Light / Dark / Auto, and the accent's default swatch shows the default coral. */
 .seg.wide.three { grid-template-columns: repeat(3, 1fr); }
