@@ -29,11 +29,14 @@ import * as notify from './notify.js';
 const HEX = /^#[0-9a-f]{6}$/i;
 const lum = (h) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 const COLORVARS = ['--accent', '--on-accent', '--bg', '--card', '--card2', '--ink', '--soft', '--faint', '--line', '--dock-bg', 'color-scheme', '--btn-ink', '--btn-bg'];
+// Auto follows the system: Daylight when the phone or Mac is light, Dusk when it is dark (dark-mode.md).
+const darkMQ = matchMedia('(prefers-color-scheme: dark)');
 export function applyTheme(t, own = store.local.get('colors') || {}) {
-  const theme = ['dusk', 'daylight', 'gold', 'ocean'].includes(t) ? t : 'dusk';
+  const pick = ['auto', 'dusk', 'daylight', 'gold', 'ocean'].includes(t) ? t : 'dusk';
+  const theme = pick === 'auto' ? (darkMQ.matches ? 'dusk' : 'daylight') : pick;
   const root = document.documentElement, st = root.style;
   root.dataset.theme = theme;
-  store.local.set('theme', theme);
+  store.local.set('theme', pick);
   store.local.set('colors', own);
   COLORVARS.forEach((v) => st.removeProperty(v));
   if (HEX.test(own.accent || '')) { st.setProperty('--accent', own.accent); st.setProperty('--on-accent', lum(own.accent) > 0.4 ? '#111111' : '#ffffff'); }
@@ -82,6 +85,7 @@ let tfTimer = null;
 const planSoon = () => { clearTimeout(tfTimer); tfTimer = setTimeout(planTefillin, 1500); };
 const ownColors = () => { const s = store.settings(); return { accent: s.accent || null, bg: s.bg || null, ink: s.ink || null, hl: s.hl || null }; };
 applyTheme(store.local.get('theme') || store.settings().theme, store.local.get('colors') || ownColors());
+darkMQ.addEventListener('change', () => { if (store.local.get('theme') === 'auto') recolor(() => applyTheme('auto')); });
 
 const VIEWS = { today, calendar, tasks, lists, notes, settings, more };
 const NAMES = { today: 'Today', calendar: 'Calendar', tasks: 'Tasks', lists: 'Lists', notes: 'Notes', settings: 'Settings', more: 'More' };
@@ -741,7 +745,7 @@ store.onChange((why) => {
   if (why !== 'remote') sync.soon();
   if (why === 'quiet') return;
   planSoon();
-  if (why === 'remote') { const s = store.settings(), c = store.local.get('colors') || {}; if ((s.theme && s.theme !== document.documentElement.dataset.theme) || (s.accent || null) !== (c.accent || null) || (s.bg || null) !== (c.bg || null) || (s.ink || null) !== (c.ink || null) || (s.hl || null) !== (c.hl || null)) recolor(() => applyTheme(s.theme, ownColors())); }
+  if (why === 'remote') { const s = store.settings(), c = store.local.get('colors') || {}; if ((s.theme && s.theme !== store.local.get('theme')) || (s.accent || null) !== (c.accent || null) || (s.bg || null) !== (c.bg || null) || (s.ink || null) !== (c.ink || null) || (s.hl || null) !== (c.hl || null)) recolor(() => applyTheme(s.theme, ownColors())); }
   // Never redraw under someone typing because another device changed something.
   if (why === 'remote' && busyTyping()) { stale = true; return; }
   render();

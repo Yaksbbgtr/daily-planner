@@ -1,8 +1,8 @@
-/* Daily Planner: big, round and friendly. Four looks, picked in Settings; every color comes from these tokens. */
+/* Daily Planner: big, round and friendly. Four looks (or Auto, which follows the system's light or dark), picked in Settings; every color comes from these tokens. */
 :root, [data-theme=dusk] {
   color-scheme: dark;
   --bg: #050505; --bg-glow: rgb(255 138 92 / .10); --card: #151515; --card2: #222222; --line: rgb(255 255 255 / .08);
-  --ink: #f5f5f5; --soft: #a8a8a8; --faint: #6e6e6e;
+  --ink: #f5f5f5; --soft: #a8a8a8; --faint: #8b8b8b;
   --accent: #ff8a5c; --accent2: #b69cff; --on-accent: #1d0f0a;
   --holy: #ffc66e; --holy-bg: rgb(255 198 110 / .14); --good: #5fd3a5; --late: #ff6b6b;
   --dock-bg: rgb(30 30 30 / .82); --shadow: 0 12px 32px rgb(0 0 0 / .45);
@@ -10,15 +10,15 @@
 [data-theme=daylight] {
   color-scheme: light;
   --bg: #f5f1eb; --bg-glow: rgb(255 107 61 / .12); --card: #fff; --card2: #f1ebe3; --line: rgb(40 30 20 / .08);
-  --ink: #26222c; --soft: #6e6875; --faint: #a7a1ab;
-  --accent: #ff6b3d; --accent2: #7b61ff; --on-accent: #fff;
-  --holy: #b0680a; --holy-bg: #fff0d8; --good: #1f9d6b; --late: #d63a3a;
+  --ink: #26222c; --soft: #5c5662; --faint: #6c6771;
+  --accent: #b23a0e; --accent2: #6952d9; --on-accent: #fff;
+  --holy: #955808; --holy-bg: #fff0d8; --good: #187751; --late: #c13434;
   --dock-bg: rgb(255 255 255 / .82); --shadow: 0 12px 30px rgb(60 40 20 / .14);
 }
 [data-theme=gold] {
   color-scheme: dark;
   --bg: #0a0a0a; --bg-glow: rgb(212 175 55 / .14); --card: #171717; --card2: #232323; --line: rgb(212 175 55 / .14);
-  --ink: #f4eee0; --soft: #a39b8a; --faint: #6b665c;
+  --ink: #f4eee0; --soft: #a39b8a; --faint: #908b80;
   --accent: #d9b44a; --accent2: #f0d27a; --on-accent: #0a0a0a;
   --holy: #f0d27a; --holy-bg: rgb(212 175 55 / .14); --good: #8fd19e; --late: #ec8a77;
   --dock-bg: rgb(28 26 20 / .82); --shadow: 0 12px 32px rgb(0 0 0 / .6);
@@ -26,7 +26,7 @@
 [data-theme=ocean] {
   color-scheme: dark;
   --bg: #0b1620; --bg-glow: rgb(76 201 240 / .14); --card: #13222e; --card2: #1c3140; --line: rgb(255 255 255 / .07);
-  --ink: #eaf6ff; --soft: #95afc0; --faint: #5e7888;
+  --ink: #eaf6ff; --soft: #95afc0; --faint: #859ba9;
   --accent: #4cc9f0; --accent2: #7ef0c0; --on-accent: #03131c;
   --holy: #ffd166; --holy-bg: rgb(255 209 102 / .13); --good: #6ee7b7; --late: #ff7b8a;
   --dock-bg: rgb(19 34 46 / .8); --shadow: 0 12px 32px rgb(0 0 0 / .5);
@@ -837,3 +837,23 @@ html, body { overflow-x: clip; max-width: 100%; }
 /* Sheet titles stay on one line between Cancel and the main button. */
 dialog form > header h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 430px) { dialog form > header h2 { font-size: 15px; } }
+
+/* ---------- Apple guidelines pass (2026-12-13) ----------
+   Every text color reaches 4.5:1 on the surfaces it sits on, in every look (accessibility.md › Vision).
+   Tab bar labels at least 11 px, Apple's smallest text size (typography.md › Ensuring legibility).
+   Taps at least 44 px (accessibility.md › Mobility). Less see-through bars and stronger text when the
+   system asks for it (accessibility.md, materials.md). */
+#nav a, #nav a span { font-size: 11px; font-weight: 600; letter-spacing: 0; }
+@media (max-width: 360px) { #nav a span { font-size: 11px; } }
+.chip, .tags .chip { min-height: 44px; display: inline-flex; align-items: center; }
+.ftile .fc { color: color-mix(in srgb, var(--ink) 72%, transparent); }
+@media (prefers-reduced-transparency: reduce) {
+  #nav { background: var(--card2); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-contrast: more) {
+  :root, [data-theme] { --soft: color-mix(in srgb, var(--ink) 85%, var(--bg)); --faint: color-mix(in srgb, var(--ink) 70%, var(--bg)); --line: color-mix(in srgb, var(--ink) 30%, transparent); }
+}
+.themes { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.themes .sw { width: 54px; height: 54px; }
+.timeline .gap .plain { color: var(--soft); }
+[data-theme=daylight] .plain { background: var(--btn-bg, color-mix(in srgb, var(--btn-ink, var(--accent)) 9%, transparent)); }

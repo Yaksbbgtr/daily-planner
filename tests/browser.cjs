@@ -480,6 +480,14 @@ const srv = http.createServer((q, r) => {
     await phone.evaluate(() => { location.hash = '#/today'; }); await phone.waitForTimeout(80);
     await phone.screenshot({ path: `${shots}/theme-${t}.png` });
   }
+  // Auto follows the system's light or dark appearance, and switches when it changes
+  await phone.evaluate(() => { location.hash = '#/settings'; }); await phone.emulateMedia({ colorScheme: 'light' });
+  await phone.click('.themes input[value=auto]', { force: true }); await phone.waitForTimeout(400);
+  assert.equal(await phone.evaluate(() => document.documentElement.dataset.theme), 'daylight');
+  await phone.emulateMedia({ colorScheme: 'dark' }); await phone.waitForTimeout(400);
+  assert.equal(await phone.evaluate(() => document.documentElement.dataset.theme), 'dusk');
+  assert.equal(await phone.evaluate(() => document.querySelector('.themes input[value=auto]').checked), true);
+  await phone.emulateMedia({ colorScheme: null });
   await phone.evaluate(() => { location.hash = '#/settings'; }); await phone.click('.themes input[value=dusk]', { force: true });
   // your own colors, which reach the other device too
   await phone.waitForTimeout(500);
