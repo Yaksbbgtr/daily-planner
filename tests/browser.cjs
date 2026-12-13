@@ -229,6 +229,13 @@ const srv = http.createServer((q, r) => {
   await phone.waitForFunction(() => /Synced/.test(document.querySelector('#syncline')?.textContent));
   await phone.evaluate(() => { location.hash = '#/today'; });
   await phone.waitForSelector('.timeline .block');
+  // Nothing on a phone may be wider than the screen (iPhone would zoom out and push the tab bar off the bottom).
+  for (const h of ['#/today', '#/tasks', '#/calendar', '#/settings']) {
+    await phone.evaluate((h) => { location.hash = h; }, h); await phone.waitForTimeout(100);
+    const wide = await phone.evaluate(() => { const W = document.documentElement.clientWidth; return [...document.querySelectorAll('main *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > W + 1 && !e.closest('.chips, .parts, .tiles, .planswitch'); }).map((e) => e.tagName + '.' + e.className).slice(0, 3); });
+    assert.deepEqual(wide, [], `${h} has things wider than the phone`);
+  }
+  await phone.evaluate(() => { location.hash = '#/today'; }); await phone.waitForSelector('.timeline .block');
   assert.equal(await phone.inputValue('#journal'), 'A good day.');
   assert.match(await phone.textContent('main'), /Dentist/);
   await phone.evaluate(() => { location.hash = '#/tasks'; });

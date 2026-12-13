@@ -64,10 +64,12 @@ export function open() {
 
 // Shows proposals to tick; Apply does the ticked ones as one change that Undo takes back. extra: HTML above the list
 // (with setup(form, redraw) to wire it).
+// A task's name in its own direction (Hebrew stays right to left), the rest of the line left to right.
+const line = (r) => { const n = r.t?.title || ''; return n && r.text.startsWith(n) ? `<bdi>${esc(n)}</bdi>${esc(r.text.slice(n.length))}` : esc(r.text); };
 export function review(title, rows, intro, none, { extra = '', setup = null } = {}) {
   const focusCal = (sync.appleInfo()?.cals || []).find((c) => c.focus)?.id;
   const list = (rs) => (rs.length
-    ? `<ul class="rows card replan">${rs.map((r, i) => `<li><label class="check ${r.kind === 'warn' ? 'warnrow' : ''}">${r.kind === 'warn' ? '<span class="warnmark" aria-hidden="true">!</span>' : `<input type="checkbox" data-i="${i}" ${r.on ? 'checked' : ''}>`} <span dir="auto">${esc(r.text)}</span></label></li>`).join('')}</ul>`
+    ? `<ul class="rows card replan">${rs.map((r, i) => `<li><label class="check ${r.kind === 'warn' ? 'warnrow' : ''}">${r.kind === 'warn' ? '<span class="warnmark" aria-hidden="true">!</span>' : `<input type="checkbox" data-i="${i}" ${r.on ? 'checked' : ''}>`} <span>${line(r)}</span></label></li>`).join('')}</ul>`
     : `<p class="hint">${esc(none)}</p>`);
   sheet(title, `<p class="hint">${esc(intro)}</p>${extra}<div data-rows>${list(rows)}</div>`, {
     save: 'Apply',

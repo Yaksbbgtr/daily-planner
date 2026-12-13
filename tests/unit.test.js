@@ -269,3 +269,12 @@ test('a project’s steps stay in order and spread out under a daily cap', async
   assert.deepEqual(out.moves.map((m) => [m.id, m.date]), [['a', '2026-12-10'], ['b', '2026-12-11'], ['c', '2026-12-12']]);
   assert.deepEqual(S.capFree([{ s: 0, e: 30 }, { s: 60, e: 200 }], 100), [{ s: 0, e: 30 }, { s: 60, e: 130 }]);
 });
+
+test('quick add reads misspelled day names', () => {
+  const p = (s) => parse(s, '2026-12-13'); // a Sunday
+  assert.deepEqual(p('Gym for tuesdays and thurdays 7pm').rule, { f: 'weekly', n: 1, days: [2, 4] });
+  assert.equal(p('Call wensday').date, '2026-12-16');
+  assert.equal(p('Meet on satruday').date, '2026-12-19');
+  assert.equal(p('Happy birthday party').title, 'Happy birthday party');
+  assert.equal(p('Weekdays standup').rule, null);
+});

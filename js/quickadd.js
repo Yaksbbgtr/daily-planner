@@ -18,8 +18,20 @@ function clock(h, m, ap, guess) {
   return `${p2(h)}:${p2(m)}`;
 }
 
+// Misspelled day names ("thurdays", "wensday", "tusday") read as the day they mean: a word that starts like a
+// weekday and ends in "day" or "days".
+const FUZZY = [['sun', 'sunday'], ['mon', 'monday'], ['tu', 'tuesday'], ['we', 'wednesday'], ['th', 'thursday'], ['fr', 'friday'], ['sa', 'saturday']];
+export function fixDays(text) {
+  return text.replace(/\b[a-z]{3,10}days?\b/gi, (w) => {
+    const low = w.toLowerCase(), plural = low.endsWith('s'), base = plural ? low.slice(0, -1) : low;
+    if (base in DAY || base === 'today' || base === 'yesterday' || base === 'holiday' || base === 'birthday' || base === 'everyday' || base === 'someday' || base === 'midday' || base === 'workday' || base === 'weekday') return w;
+    if (base.length < 5 || base.length > 10) return w;
+    const hit = FUZZY.find(([p]) => base.startsWith(p));
+    return hit ? hit[1] + (plural ? 's' : '') : w;
+  });
+}
 export function parse(text, today = iso()) {
-  let s = ' ' + text.trim() + ' ';
+  let s = ' ' + fixDays(text.trim()) + ' ';
   const out = { title: '', date: null, time: null, end: null, rule: null, star: false, tags: [], due: null, dur: null };
   // Runs fn on the first match; cuts the match out unless fn returns false.
   const take = (re, fn) => {
