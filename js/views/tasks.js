@@ -37,7 +37,7 @@ function filesCard(pid) {
 
 export function render(sub, pid) {
   if (sub === 'projects') return pid ? projectPage(pid) : projectsPage();
-  const today = D.iso(), week = D.addDays(today, 7);
+  const today = D.iso();
   const everything = store.all('task');
   const tags = [...new Set(everything.filter((t) => !t.done).flatMap((t) => t.tags || []))].sort();
   if (st.tag && !tags.includes(st.tag)) st.tag = null;
@@ -52,8 +52,7 @@ export function render(sub, pid) {
     ['Overdue', open.filter((t) => M.isLate(t, today)), 'late'],
     ['Left from before', open.filter((t) => M.isLeftover(t, today))],
     ['Today', rest.filter((t) => when(t) === today)],
-    ['Upcoming', rest.filter((t) => when(t) > today && when(t) <= week)],
-    ['Later', rest.filter((t) => when(t) > week)],
+    ['Upcoming', rest.filter((t) => when(t) > today).sort((a, b) => when(a).localeCompare(when(b)) || taskSort(a, b))],
     ['Inbox', rest.filter((t) => !when(t) && !t.proj && !mail.waiting(t))],
   ].filter(([, l]) => l.length);
   return `${head('tasks')}
