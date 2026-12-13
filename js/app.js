@@ -226,7 +226,13 @@ function render() {
   const typing = a && main.contains(a) && a.id && 'value' in a && a.type !== 'file' ? { id: a.id, of: a.dataset.day || a.dataset.id, value: a.value, s: a.selectionStart, e: a.selectionEnd, text: /^(text|search|password|textarea)$/.test(a.type) } : null;
   const focusKey = a && main.contains(a) && !typing && a.dataset.act ? [a.dataset.act, a.dataset.id, a.dataset.day] : null;
   const anchor = anchorOf();
+  const partsLeft = main.querySelector('.parts')?.scrollLeft || 0;
   main.innerHTML = VIEWS[route[0]].render(route[1], route[2]);
+  // Reopen the folded sections first: until then the page is shorter, and measuring it (below) would let the
+  // browser pull the scroll position up to fit, which is the jump when ticking the checklist, habits or journal.
+  main.querySelectorAll('details[id]').forEach((d) => { d.open = open.has(d.id); });
+  const parts = main.querySelector('.parts');
+  if (parts) parts.scrollLeft = partsLeft;
   VIEWS[route[0]].after?.(main);
   const f = folding; folding = null; f?.();
   holdPlace(anchor);
@@ -237,7 +243,6 @@ function render() {
     if (b.right > r.right - pad) row.scrollLeft += b.right - r.right + pad;
     else if (b.left < r.left + pad) row.scrollLeft -= r.left + pad - b.left;
   }
-  main.querySelectorAll('details[id]').forEach((d) => { d.open = open.has(d.id); });
   if (route[0] === 'notes' && $('#notesearch') && !typing) $('#notesearch').value = notes.st.q;
   if (typing) {
     const el = document.getElementById(typing.id);
