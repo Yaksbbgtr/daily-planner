@@ -956,3 +956,41 @@ input.switch:checked::after, .check input[type=checkbox]:checked::after { backgr
 input.switch::after, .check input[type=checkbox]::after { background: #fff; box-shadow: 0 2px 4px rgb(0 0 0 / .2); }
 input.switch, .check input[type=checkbox] { background: var(--fill); }
 @media (prefers-reduced-transparency: reduce) { #nav { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+
+/* Focus timer, laid out like the Clock app's timer (2026-12-13): fits one phone screen, the main buttons right under
+   the dial, the lengths only before it starts, progress folded away. */
+#focus { place-items: start center; overflow-y: auto; overscroll-behavior: contain; padding: calc(env(safe-area-inset-top) + 8px) 20px calc(env(safe-area-inset-bottom) + 20px); }
+#focus .inner { gap: 14px; margin: auto 0; }
+#focus .ftop { display: flex; justify-content: space-between; width: 100%; }
+#focus .emoji { font-size: 0; }
+#focus .emoji .g, #focus .emoji svg { width: 34px; height: 34px; }
+#focus h2 { font-size: 22px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+#focus .dial { width: min(66vw, 38vh, 300px); }
+#focus .dial circle { stroke-width: 12; }
+#focus .left { font-size: clamp(44px, 13vw, 64px); font-weight: 300; letter-spacing: -.02em; }
+#focus .fest { margin: 0; font-size: 15px; font-weight: 500; }
+#focus .lengths button { min-height: 44px; padding: 8px 16px; font-weight: 600; background: var(--fill); }
+#focus .lengths [aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
+#focus .controls { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; flex-wrap: nowrap; }
+#focus .controls .mid { display: flex; gap: 8px; }
+#focus .controls .mid .pillbtn { min-height: 44px; padding: 8px 14px; font-size: 15px; }
+#focus .roundctl { flex: none; width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; font-size: 17px; font-weight: 600; box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px currentColor; }
+#focus .roundctl.stop { background: var(--fill); color: var(--ink); box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--fill); }
+#focus .roundctl.go { background: color-mix(in srgb, var(--good) 22%, var(--bg)); color: var(--good); }
+#focus .roundctl.go.pause { background: color-mix(in srgb, var(--holy) 22%, var(--bg)); color: var(--holy); }
+#focus .fprog { width: 100%; display: block; }
+#focus .fprog summary { color: var(--soft); font-size: 15px; font-weight: 500; padding: 10px; text-align: center; }
+#focus .fprog summary::after { content: "›"; margin-left: 6px; }
+#focus .fprog summary::before { content: "Progress · "; }
+#focus .fprog .fpbody { display: grid; gap: 10px; padding: 4px 8px 8px; }
+#focus .fprog .tprog { width: 100%; max-width: none; height: 6px; margin: 0; }
+#focus .fprog label { display: grid; gap: 4px; color: var(--soft); font-size: 13px; font-weight: 500; text-align: left; }
+#focus .inner { margin: 0 auto; }
+@media (max-height: 740px) {
+  #focus .inner { gap: 10px; }
+  #focus .emoji { display: none; }
+  #focus h2 { font-size: 19px; }
+  #focus .dial { width: min(60vw, 30vh, 260px); }
+  #focus .roundctl { width: 72px; height: 72px; font-size: 16px; }
+  #focus .lengths button { min-height: 40px; padding: 6px 12px; font-size: 15px; }
+}

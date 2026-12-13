@@ -583,6 +583,7 @@ const srv = http.createServer((q, r) => {
   const after = await mac.evaluate((id) => import('./js/store.js').then((s) => s.get(id)), fid);
   assert.ok(after.prog >= 6 && after.prog <= 7 && after.spent >= 0.9, JSON.stringify(after));
   // set it by hand
+  await mac.click('#focus .fprog summary');
   await mac.locator('#focus [data-plog]').fill('60');
   assert.equal((await mac.evaluate((id) => import('./js/store.js').then((s) => s.get(id)), fid)).prog, 60);
   await mac.click('#focus [data-f=go]');

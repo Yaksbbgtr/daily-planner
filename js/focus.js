@@ -63,6 +63,10 @@ function draw() {
   go.textContent = running(f) ? 'Pause' : f.paused || (watch(f) && f.acc) ? 'Resume' : 'Start';
   go.hidden = !!f.up;
   el.querySelectorAll('[data-more]').forEach((b) => { b.hidden = !(f.up || (f.end && !watch(f))); });
+  go.classList.toggle('pause', running(f));
+  const busyNow = running(f) || f.paused || f.up || (watch(f) && f.acc);
+  el.querySelector('[data-f=stop]').textContent = busyNow ? 'Stop' : 'Cancel';
+  el.querySelector('.lengths').hidden = !!busyNow;
   if (t) {
     const p = liveProg(f, t), sp = (t.spent || 0) + runMins(f);
     el.querySelector('.tprog b').style.width = p + '%';
@@ -75,10 +79,8 @@ function draw() {
     const sl = el.querySelector('[data-plog]');
     if (document.activeElement !== sl) sl.value = p;
   }
-  const busy = running(f) || f.paused || f.up || (watch(f) && f.acc);
   el.querySelectorAll('[data-len]').forEach((b) => {
     b.setAttribute('aria-pressed', b.dataset.len === 'watch' ? watch(f) : !watch(f) && +b.dataset.len === f.mins);
-    b.disabled = !!busy;
   });
 }
 
@@ -129,12 +131,16 @@ export function show() {
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', 'Focus timer');
   const lens = [...new Set([...(t.dur ? [Math.max(5, Math.round(M.leftOf(t).min / 5) * 5)] : []), ...LENGTHS])].sort((a, b) => a - b);
-  el.innerHTML = `<div class="inner"><span class="emoji" aria-hidden="true">${emojiOf(t)}</span><h2>${esc(t.title)}</h2>
+  // Laid out like the Clock app's timer, so it fits on one phone screen: Hide and Mark done at the top, the dial,
+  // the lengths only before it starts, two big round buttons (Cancel or Stop, and Start, Pause or Resume) with
+  // +5 and +15 between them while it runs, and progress folded away at the bottom.
+  el.innerHTML = `<div class="inner"><div class="ftop"><button type="button" class="txt" data-f="hide">Hide</button><button type="button" class="txt strong" data-f="done">Mark done</button></div>
+    <span class="emoji" aria-hidden="true">${emojiOf(t)}</span><h2>${esc(t.title)}</h2>
     <div class="dial"><svg viewBox="0 0 320 320" aria-hidden="true"><circle cx="160" cy="160" r="${r}" class="track"/><circle cx="160" cy="160" r="${r}" class="fill" stroke-dasharray="${c} ${c}"/></svg><div class="left" role="timer" aria-live="off"></div></div>
     <p class="fest" data-est></p>
-    <div class="fprog">${progBar(progOf(t))}<span data-ptext></span><label>Log it yourself <input type="range" data-plog min="0" max="100" step="1" value="${progOf(t)}" aria-label="Percent done"></label></div>
     <div class="lengths" role="group" aria-label="Length">${lens.map((m) => `<button type="button" data-len="${m}">${m} min</button>`).join('')}<button type="button" data-len="watch">Stopwatch</button></div>
-    <div class="controls"><button type="button" class="primary" data-f="go">Start</button><button type="button" class="pillbtn" data-more="5">+5 min</button><button type="button" class="pillbtn" data-more="15">+15 min</button><button type="button" class="pillbtn" data-f="done">Done</button><button type="button" class="pillbtn" data-f="hide">Hide</button><button type="button" class="pillbtn" data-f="stop">Stop</button></div></div>`;
+    <div class="controls"><button type="button" class="roundctl stop" data-f="stop">Cancel</button><span class="mid"><button type="button" class="pillbtn" data-more="5">+5 min</button><button type="button" class="pillbtn" data-more="15">+15 min</button></span><button type="button" class="roundctl go" data-f="go">Start</button></div>
+    <details class="fprog"><summary><span data-ptext></span></summary><div class="fpbody">${progBar(progOf(t))}<label>Set how much is done <input type="range" data-plog min="0" max="100" step="1" value="${progOf(t)}" aria-label="Percent done"></label></div></details></div>`;
   // Setting the percentage by hand: what was focused so far is kept, and the slider's value becomes the new total.
   const sl = el.querySelector('[data-plog]');
   sl.addEventListener('input', () => { el.querySelector('[data-ptext]').textContent = `${sl.value}% done`; el.querySelector('.tprog b').style.width = sl.value + '%'; });
