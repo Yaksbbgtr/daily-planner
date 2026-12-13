@@ -9,6 +9,7 @@ import * as E from './editors.js';
 import * as M from './model.js';
 import { eventsOn } from './agenda.js';
 import { $, download, esc, icon, sheet, toast } from './ui.js';
+import { glyph } from './emoji.js';
 import * as today from './views/today.js';
 import * as calendar from './views/calendar.js';
 import * as tasks from './views/tasks.js';
@@ -106,6 +107,42 @@ function placePill(el, animate = true) {
   pill.style.width = el.offsetWidth + 'px';
   pill.style.transform = `translateX(${el.offsetLeft}px)`;
 }
+// The menu (☰, top left): every section in one list that slides in from the left. It replaced the bottom tab bar,
+// which stays in the page hidden, since the keyboard shortcuts still step through its tabs.
+const MENU = [
+  ['#/today', 'sun', 'Today', (r) => r[0] === 'today' && r[1] !== 'zmanim'],
+  ['#/tasks', 'list-checks', 'Tasks', (r) => r[0] === 'tasks' && r[1] !== 'projects'],
+  ['#/calendar', 'calendar', 'Calendar', (r) => r[0] === 'calendar'],
+  ['#/tasks/projects', 'folder-kanban', 'Projects', (r) => r[0] === 'tasks' && r[1] === 'projects'],
+  ['#/lists', 'list-todo', 'Lists', (r) => r[0] === 'lists'],
+  ['#/notes', 'notebook-pen', 'Notes', (r) => r[0] === 'notes' && r[1] !== 'journal'],
+  ['#/notes/journal', 'book-open', 'Journal', (r) => r[0] === 'notes' && r[1] === 'journal'],
+  ['#/today/zmanim', 'sunrise', 'Zmanim', (r) => r[0] === 'today' && r[1] === 'zmanim'],
+  ['#/settings', 'wrench', 'Settings', (r) => r[0] === 'settings'],
+];
+const menuBtn = document.createElement('button');
+menuBtn.id = 'menubtn';
+menuBtn.setAttribute('aria-label', 'Menu');
+menuBtn.setAttribute('aria-expanded', 'false');
+menuBtn.setAttribute('aria-controls', 'drawer');
+menuBtn.innerHTML = '<span></span><span></span><span></span>';
+const drawer = document.createElement('div');
+drawer.id = 'drawer';
+drawer.innerHTML = `<div class="scrim" data-close></div><nav class="panel" aria-label="Menu"><p class="brand">Daily Planner</p><ul>${MENU.map(([href, g, n]) => `<li><a href="${href}">${glyph(g)}<span>${n}</span></a></li>`).join('')}</ul></nav>`;
+document.body.prepend(menuBtn, drawer);
+function menuOpen(on) {
+  drawer.classList.toggle('open', on);
+  menuBtn.setAttribute('aria-expanded', String(on));
+  document.body.classList.toggle('menuopen', on);
+  if (on) (drawer.querySelector('[aria-current]') || drawer.querySelector('a'))?.focus({ preventScroll: true });
+}
+menuBtn.addEventListener('click', () => menuOpen(!drawer.classList.contains('open')));
+drawer.addEventListener('click', (e) => { if (e.target.closest('[data-close], a')) menuOpen(false); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && drawer.classList.contains('open')) { e.preventDefault(); menuOpen(false); menuBtn.focus(); } });
+addEventListener('hashchange', () => menuOpen(false));
+function renderMenu() {
+  drawer.querySelectorAll('a').forEach((a, i) => { if (MENU[i][3](route)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+}
 let placedOnce = false;
 function renderNav() {
   const bad = (sync.state.user && sync.state.error) || store.status.saveFailed;
@@ -117,6 +154,7 @@ function renderNav() {
   });
   placePill(current, placedOnce);
   placedOnce = true;
+  renderMenu();
 }
 addEventListener('resize', () => placePill(nav.querySelector('[aria-current]'), false));
 

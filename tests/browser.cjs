@@ -60,12 +60,15 @@ const srv = http.createServer((q, r) => {
   await fresh.click('#f-habits > summary'); await fresh.waitForFunction(() => localStorage.getItem('planner.folds')?.includes('f-habits'));
   await fresh.reload(); await fresh.waitForSelector('#f-habits');
   assert.equal(await fresh.evaluate(() => document.querySelector('#f-habits').open), true, 'remembered');
-  // Three tabs: Today, Plan and More, and Plan returns to whichever of its screens was open.
-  assert.deepEqual(await fresh.locator('#nav a span').allTextContents(), ['Today', 'Plan', 'More']);
-  await fresh.click('#nav a[data-tab=plan]'); await fresh.waitForSelector('.planswitch');
-  await fresh.click('.planswitch a[href="#/calendar"]'); await fresh.waitForSelector('.calhead');
-  await fresh.click('#nav a[data-tab=more]'); await fresh.waitForSelector('.moregrid');
-  await fresh.click('#nav a[data-tab=plan]'); await fresh.waitForSelector('.calhead');
+  // The menu (top left) lists every section, marks the one open, and closes when one is picked.
+  await fresh.click('#menubtn'); await fresh.waitForSelector('#drawer.open');
+  assert.deepEqual(await fresh.locator('#drawer a span').allTextContents(), ['Today', 'Tasks', 'Calendar', 'Projects', 'Lists', 'Notes', 'Journal', 'Zmanim', 'Settings']);
+  assert.equal(await fresh.getAttribute('#drawer a[aria-current]', 'href'), '#/today');
+  await fresh.click('#drawer a[href="#/calendar"]'); await fresh.waitForSelector('.calhead');
+  await fresh.waitForFunction(() => !document.querySelector('#drawer').classList.contains('open'));
+  await fresh.click('#menubtn'); await fresh.waitForSelector('#drawer.open');
+  assert.equal(await fresh.getAttribute('#drawer a[aria-current]', 'href'), '#/calendar');
+  await fresh.keyboard.press('Escape'); await fresh.waitForFunction(() => !document.querySelector('#drawer').classList.contains('open'));
   // data saved under the old name carries over
   const old = await device({});
   await old.evaluate(() => { localStorage.clear(); localStorage.setItem('luach.data', JSON.stringify({ v: 1, recs: { x: { id: 'x', k: 'task', u: 1, title: 'Old task', date: null, done: null } } })); });
@@ -304,21 +307,9 @@ const srv = http.createServer((q, r) => {
   await phone.click('#sheet [data-close]');
   await phone.evaluate(() => import('./js/editors.js').then((m) => m.quickAdd({}))); await phone.waitForSelector('#qa'); await phone.fill('#qa', 'Shiur motzei shabbos tomorrow 8:30pm every week'); await phone.waitForTimeout(400); await phone.screenshot({ path: shots + '/p-add.png' });
   await phone.click('#sheet [data-close]');
-  // tab bar: the highlight sits on the current tab, and dragging along the bar switches tabs
-  await phone.evaluate(() => { location.hash = '#/today'; }); await phone.waitForTimeout(600);
-  const pillOn = (p) => p.evaluate(() => { const a = document.querySelector('#nav [aria-current]').getBoundingClientRect(), b = document.querySelector('#nav .pill').getBoundingClientRect(); return Math.abs(a.left - b.left) < 3 && Math.abs(a.width - b.width) < 3; });
-  assert.ok(await pillOn(phone), 'highlight on Today');
-  await phone.screenshot({ path: shots + '/p-dock.png', clip: { x: 0, y: 700, width: 390, height: 144 } });
-  const tabAt = (n) => phone.evaluate((n) => { const r = document.querySelectorAll('#nav a')[n].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, n);
-  const [x0, y0] = await tabAt(0), [x3] = await tabAt(2);
-  await phone.mouse.move(x0, y0); await phone.mouse.down();
-  for (let i = 1; i <= 8; i++) await phone.mouse.move(x0 + ((x3 - x0) * i) / 8, y0);
-  await phone.mouse.up();
-  await phone.waitForFunction(() => location.hash === '#/more');
-  await phone.waitForTimeout(600);
-  assert.ok(await pillOn(phone), 'highlight slid to More');
-  await phone.evaluate(() => { location.hash = '#/calendar'; });
-  await phone.waitForFunction(() => document.querySelector('#nav [data-tab=plan]').getAttribute('aria-current') === 'page');
+  await phone.evaluate(() => { location.hash = '#/today'; }); await phone.waitForTimeout(300);
+  await phone.click('#menubtn'); await phone.waitForTimeout(400); await phone.screenshot({ path: shots + '/p-menu.png' });
+  await phone.click('#drawer .scrim', { position: { x: 360, y: 400 } }); await phone.waitForFunction(() => !document.querySelector('#drawer').classList.contains('open'));
   // swiping a task row right finishes it
   await phone.evaluate(() => { location.hash = '#/tasks'; }); await phone.waitForTimeout(100);
   const row = await phone.evaluate(() => { const li = [...document.querySelectorAll('li.task')].find((x) => /Fix shelf/.test(x.textContent)); li.scrollIntoView({ block: 'center' }); const r = li.getBoundingClientRect(); return [r.left + 60, r.top + r.height / 2]; });
@@ -515,6 +506,7 @@ const srv = http.createServer((q, r) => {
   await mac.waitForFunction(() => !document.querySelector('#sheet').open); await mac.clock.runFor(600);
   await mac.waitForSelector('#sheet[aria-label="Replan"][open], #sheet[open] .replan');
   await mac.screenshot({ path: shots + '/replan.png' });
+  const timedBefore = await mac.evaluate(() => import('./js/store.js').then((s) => s.all('task').filter((t) => !t.done && t.date === '2026-11-27' && t.time && t.time < '15:00').map((t) => t.id + t.time).sort().join()));
   const dentistBefore = await mac.evaluate(() => import('./js/store.js').then((s) => s.all('event').filter((e) => e.title === 'Dentist').map((e) => e.date + e.time)));
   assert.ok(await mac.locator('#sheet .replan [data-i]:checked').count() > 0, 'there are proposals');
   await mac.click('#sheet .primary');
@@ -524,7 +516,7 @@ const srv = http.createServer((q, r) => {
   assert.deepEqual(await mac.evaluate(() => import('./js/store.js').then((s) => s.all('event').filter((e) => e.title === 'Dentist').map((e) => e.date + e.time))), dentistBefore, 'appointments untouched');
   // Undo puts everything back.
   await mac.click('#toast button');
-  assert.equal(await mac.evaluate(() => import('./js/store.js').then((s) => s.all('task').filter((t) => !t.done && t.date === '2026-11-27' && t.time && t.time < '15:00').length)), 0);
+  assert.equal(await mac.evaluate(() => import('./js/store.js').then((s) => s.all('task').filter((t) => !t.done && t.date === '2026-11-27' && t.time && t.time < '15:00').map((t) => t.id + t.time).sort().join())), timedBefore);
   const kept = await mac.evaluate(() => import('./js/store.js').then((s) => [s.get('late1').date, s.get('late2').date]));
   assert.deepEqual(kept, ['2026-11-20', '2026-11-25'], 'nothing moved by default');
   // "Later" clears the planned day and keeps the deadline.
@@ -567,7 +559,9 @@ const srv = http.createServer((q, r) => {
   console.log('render ms with 3000 more tasks:', ms.map((x) => Math.round(x)).join(', '));
   await mac.evaluate(() => import('./js/store.js').then((s) => s.change(() => { for (let i = 0; i < 3000; i++) s.remove('bulk' + i); })));
   await mac.evaluate(() => { location.hash = '#/tasks'; });
-  await mac.locator('.task:not(.done) .editbtn').first().click();
+  // a task with no length set
+  const noLen = await mac.evaluate(() => import('./js/store.js').then((s) => [...document.querySelectorAll('.task:not(.done) .editbtn')].map((b) => b.dataset.id).find((id) => !s.get(id).dur)));
+  await mac.click(`.task:not(.done) .editbtn[data-id="${noLen}"]`);
   await mac.click('#sheet [data-focus]');
   await mac.waitForSelector('#focus');
   const fid = await mac.evaluate(() => JSON.parse(localStorage.getItem('planner.focus')).task);
