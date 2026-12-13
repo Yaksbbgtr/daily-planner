@@ -3,6 +3,7 @@ import { all, settings } from './store.js';
 import { occurrence } from './recur.js';
 import { addDays, iso } from './dates.js';
 import { apple } from './sync.js';
+import { dayOf } from './model.js';
 
 const hm = (s) => { const d = new Date(s * 1000); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 let cache = { key: null, byDay: {} };
@@ -39,5 +40,5 @@ export function eventsOn(day) {
   }
   return [...own, ...(appleByDay()[day] || [])].sort((a, b) => (a.time || '').localeCompare(b.time || '') || a.title.localeCompare(b.title));
 }
-export const tasksDue = (day) => all('task').filter((t) => !t.done && t.date === day);
+export const tasksDue = (day) => all('task').filter((t) => !t.done && dayOf(t) === day);
 export const taskSort = (a, b) => (b.star ? 1 : 0) - (a.star ? 1 : 0) || (a.date || '9').localeCompare(b.date || '9') || (a.time || '99').localeCompare(b.time || '99') || (a.made || 0) - (b.made || 0);

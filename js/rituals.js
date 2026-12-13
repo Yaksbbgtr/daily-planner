@@ -24,7 +24,7 @@ export function planDay() {
   const today = D.iso();
   // Left from before: planned for a past day, or past its deadline. Nothing moves unless you say so.
   const late = store.all('task').filter((t) => !t.done && ((t.date && t.date < today) || (!t.date && M.isLate(t, today))));
-  const inbox = store.all('task').filter((t) => !t.done && !t.date && !M.isLate(t, today)).slice(0, 30);
+  const inbox = store.all('task').filter((t) => !t.done && !t.date && !M.isLate(t, today) && !M.notYet(t, today)).slice(0, 30);
   const due = store.all('task').filter((t) => !t.done && t.date === today);
   let read;
   sheet('Plan your day', `<p class="hint">${due.length ? `${due.length} task${due.length > 1 ? 's' : ''} already on today.` : 'Nothing on today yet.'} Choose what else today is for.</p>

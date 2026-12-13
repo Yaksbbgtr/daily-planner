@@ -13,7 +13,7 @@ export const hm = (d) => `${p2(d.getHours())}:${p2(d.getMinutes())}`;
 // skip: ids of tasks being replanned, so their current times do not count as busy.
 export function dayTime(day, today = D.iso(), { skip = new Set(), now = new Date() } = {}) {
   const evs = eventsOn(day);
-  const tasks = store.all('task').filter((t) => t.date === day && (!t.done || D.iso(new Date(t.done)) >= day)).sort(taskSort);
+  const tasks = store.all('task').filter((t) => M.dayOf(t) === day && (!t.done || D.iso(new Date(t.done)) >= day)).sort(taskSort);
   const anytime = [...evs.filter((e) => !e.time && !(e.cont && e.end)), ...tasks.filter((t) => !t.time)];
   const timed = [
     ...evs.filter((e) => e.time || (e.cont && e.end)).map((e) => ({ kind: 'event', at: e.time || '00:00', end: e.end, e })),

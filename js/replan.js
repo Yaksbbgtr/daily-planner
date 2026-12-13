@@ -16,7 +16,7 @@ const span = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} mi
 export function scope(today = D.iso(), now = new Date()) {
   const nowM = now.getHours() * 60 + now.getMinutes(), soon = D.addDays(today, 3);
   return store.all('task').filter((t) => {
-    if (t.done || (t.date && t.date > today)) return false;
+    if (t.done || (t.date && t.date > today) || M.notYet(t, today)) return false;
     if (t.date === today) return !t.time || S.mins(t.time) < nowM;
     if (t.date && t.date < today) return true;
     const due = M.dueOf(t);

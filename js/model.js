@@ -34,6 +34,13 @@ export const moveTo = (t, date, time = null) => ({ ...fixDue(t), date: date || n
 // "Later": no planned work day, but still the same deadline.
 export const unschedule = (t) => ({ ...fixDue(t), date: null, time: null });
 
+// An Apple Reminders task with a date belongs to that date: it does not show up on Today (Top 3, Now, Replan,
+// Plan your day) before then. Its day is its due date unless you planned a work day for it.
+export const remDay = (t) => (t && t.src === 'rem' ? t.date || dueOf(t) : null);
+export const notYet = (t, today = D.iso()) => !!remDay(t) && remDay(t) > today;
+// The day a task sits on in a day's list: its planned day, or for a reminder with only a due date, that date.
+export const dayOf = (t) => t.date || (t.src === 'rem' ? dueOf(t) : null);
+
 export const isLate = (t, today = D.iso()) => !t.done && !!dueOf(t) && dueOf(t) < today;
 // Planned for a day that has passed, but its deadline (if any) has not.
 export const isLeftover = (t, today = D.iso()) => !t.done && !!t.date && t.date < today && !isLate(t, today);
@@ -74,7 +81,7 @@ export function whenText(t, today = D.iso(), { showDate = true } = {}) {
 // How much a task matters today, for Top 3 (deterministic: deadline, then the day you picked, then priority).
 // 0 means it has no claim on today. Tasks with a set time today are on the timeline instead.
 export function urgency(t, today = D.iso()) {
-  if (t.done || (t.date && t.date > today)) return 0;
+  if (t.done || (t.date && t.date > today) || notYet(t, today)) return 0;
   let s = 0;
   const due = dueOf(t);
   if (due) {
