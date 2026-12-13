@@ -23,10 +23,14 @@ test('“Later” keeps the deadline (bug: it used to wipe the only date)', () =
   assert.ok(M.isLate(t, T), 'still overdue, not lost in the inbox');
 });
 
-test('overdue is about the deadline; a past planned day with a later deadline is a leftover, not late', () => {
+test('overdue is about the deadline; a past planned day with a later deadline waits for that deadline', () => {
   const t = { k: 'task', date: '2026-12-08', due: '2026-12-15' };
   assert.equal(M.isLate(t, T), false);
-  assert.equal(M.isLeftover(t, T), true);
+  assert.equal(M.isLeftover(t, T), false);
+  assert.equal(M.dayOf(t), '2026-12-15');
+  const moved = M.moveTo(t, '2026-12-08');
+  assert.equal(M.dayOf(moved), '2026-12-08', 'a work day you chose counts');
+  assert.equal(M.isLeftover(moved, T), true);
   assert.equal(M.isLate({ k: 'task', date: '2026-12-08' }, T), true);
 });
 
@@ -137,5 +141,8 @@ test('a task or Apple reminder with a date only shows up on that date', () => {
   assert.equal(M.dayOf(soon), '2026-12-14');
   assert.equal(M.dayOf(mine), '2026-12-14');
   assert.equal(M.dayOf({ id: 'x', title: 'No date' }), null);
-  assert.equal(M.dayOf({ ...soon, date: '2026-12-13' }), '2026-12-13');
+  assert.equal(M.dayOf({ ...soon, date: '2026-12-13' }), '2026-12-14'); // the due date wins over an untimed work day
+  assert.equal(M.dayOf({ ...soon, date: '2026-12-13', time: '10:00' }), '2026-12-13'); // a booked session counts
+  assert.equal(M.isLeftover({ id: 'c', due: '2027-01-01', date: '2026-12-11' }, today), false);
+  assert.equal(M.isLeftover({ id: 'd', due: null, date: '2026-12-11' }, today), true);
 });

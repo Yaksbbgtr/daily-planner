@@ -30,18 +30,21 @@ export function leftOf(t, learned = null) {
 }
 
 // Moving the planned work time keeps the deadline.
-export const moveTo = (t, date, time = null) => ({ ...fixDue(t), date: date || null, time: date ? time || null : null });
+export const moveTo = (t, date, time = null) => ({ ...fixDue(t), date: date || null, time: date ? time || null : null, pin: !!date });
 // "Later": no planned work day, but still the same deadline.
-export const unschedule = (t) => ({ ...fixDue(t), date: null, time: null });
+export const unschedule = (t) => ({ ...fixDue(t), date: null, time: null, pin: false });
 
-// A task with a date belongs to that date: it does not show up on Today (Top 3, Now, Replan, Plan your day)
-// before then. Its day is the day you planned to work on it, or else its due date.
-export const dayOf = (t) => (t ? t.date || dueOf(t) : null);
+// A task with a date belongs to that date: it does not show up on Today (Top 3, Now, Replan, Plan your day) or
+// under Today in Tasks before then. A task's date is its due date when it has one; a work day only counts when you
+// chose it (moved the task there, pin) or booked a time for it, or when there is no due date. Adding a task from a
+// day's screen used to set that day quietly, so an unchosen work day never hides the due date.
+export const dayOf = (t) => (!t ? null : t.date && (t.time || t.pin) ? t.date : dueOf(t) || t.date || null);
 export const notYet = (t, today = D.iso()) => !!dayOf(t) && dayOf(t) > today;
 
 export const isLate = (t, today = D.iso()) => !t.done && !!dueOf(t) && dueOf(t) < today;
-// Planned for a day that has passed, but its deadline (if any) has not.
-export const isLeftover = (t, today = D.iso()) => !t.done && !!t.date && t.date < today && !isLate(t, today);
+// Its day (dayOf) has passed but its deadline has not. A task whose due date is still ahead, with no work day you
+// chose, goes by that due date instead.
+export const isLeftover = (t, today = D.iso()) => !t.done && !!t.date && t.date < today && dayOf(t) === t.date && !isLate(t, today);
 
 // The records to write when a task is finished. A repeating task made here rolls forward to its next day (a copy is
 // kept as done); an Apple Reminders task is only marked done, since Apple moves its repeats itself.

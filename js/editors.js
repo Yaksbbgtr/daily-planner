@@ -139,7 +139,7 @@ function build(text, picked, date, at = null) {
   if (kind === 'event') return { kind, rec: { id, k: 'event', made, title: p.title, date: p.date || date || D.iso(), time: p.time, end: p.end || p.defaultEnd || null, rule: p.rule, color: COLORS[0], loc: '', notes: '' } };
   // New tasks go to Apple Reminders when that is switched on (the default list), else stay here.
   const s = store.settings(), rem = s.remOn && s.remDefault ? { src: 'rem', list: s.remDefault, listName: (sync.appleInfo()?.lists || []).find((l) => l.id === s.remDefault)?.title || null } : {};
-  return { kind, rec: { id, k: 'task', made, title: p.title, ...(p.due ? { due: p.due, dueTime: p.dueTime || null } : {}), date: p.due ? date || null : p.date || date, time: p.time, dur: p.dur, rule: rem.src ? null : p.rule, star: p.star, tags: p.tags, notes: '', done: null, ...rem } };
+  return { kind, rec: { id, k: 'task', made, title: p.title, ...(p.due ? { due: p.due, dueTime: p.dueTime || null } : {}), date: p.due ? null : p.date || date, time: p.due ? null : p.time, dur: p.dur, rule: rem.src ? null : p.rule, star: p.star, tags: p.tags, notes: '', done: null, ...rem } };
 }
 function fromClaude(x, date) {
   const id = store.uid(), made = Date.now();
@@ -323,7 +323,7 @@ export function editTask(t, { isNew } = {}) {
         const rem = remListRead(f, t);
         const tags = [...new Set(f.tags.value.toLowerCase().match(/[\p{L}\p{N}_-]+/gu) || [])];
         const checklist = subs.map((x) => ({ ...x, t: x.t.trim() })).filter((x) => x.t);
-        store.change(() => store.put({ ...t, ...rem, conflict: null, revived: null, title, due: f.due.value || null, date, time: f.time.value || null, dur: +f.dur.value || null, rule: f.f ? readRepeat(f, t.rule, date) : t.rule || null, star: f.star.checked, split: f.split.checked, tags, notes: f.notes.value.trim(), emoji: f.emoji.value || null, color: f.color.value, checklist, proj: f.proj.value || null, rem: readRem(f), ...(f.prog ? { prog: +f.prog.value || 0, spent: f.__spent() } : {}) }));
+        store.change(() => store.put({ ...t, ...rem, conflict: null, revived: null, title, due: f.due.value || null, date, pin: date ? (date !== (t.date || null) || !!t.pin) : false, time: f.time.value || null, dur: +f.dur.value || null, rule: f.f ? readRepeat(f, t.rule, date) : t.rule || null, star: f.star.checked, split: f.split.checked, tags, notes: f.notes.value.trim(), emoji: f.emoji.value || null, color: f.color.value, checklist, proj: f.proj.value || null, rem: readRem(f), ...(f.prog ? { prog: +f.prog.value || 0, spent: f.__spent() } : {}) }));
       },
       del: () => toast('Task deleted', store.change(() => store.remove(t.id))),
     },

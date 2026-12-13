@@ -44,15 +44,15 @@ export function render(sub, pid) {
   const tasks = st.tag ? everything.filter((t) => t.tags?.includes(st.tag)) : everything;
   const open = tasks.filter((t) => !t.done).sort(taskSort);
   const done = tasks.filter((t) => t.done).sort((a, b) => b.done - a.done);
-  // Grouped by when you will work on it, or else by its deadline (model.js).
-  const when = (t) => (t.date && t.date >= today ? t.date : M.dueOf(t));
+  // Grouped by its date: the due date, or a booked work session, or the planned day (model.js dayOf).
+  const when = (t) => M.dayOf(t);
   const rest = open.filter((t) => !M.isLate(t, today) && !M.isLeftover(t, today));
   const mailCount = st.tag && st.tag !== 'email' ? 0 : mail.count();
   const groups = [
     ['Overdue', open.filter((t) => M.isLate(t, today)), 'late'],
     ['Left from before', open.filter((t) => M.isLeftover(t, today))],
     ['Today', rest.filter((t) => when(t) === today)],
-    ['Next 7 days', rest.filter((t) => when(t) > today && when(t) <= week)],
+    ['Upcoming', rest.filter((t) => when(t) > today && when(t) <= week)],
     ['Later', rest.filter((t) => when(t) > week)],
     ['Inbox', rest.filter((t) => !when(t) && !t.proj && !mail.waiting(t))],
   ].filter(([, l]) => l.length);
