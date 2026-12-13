@@ -16,6 +16,19 @@ import { ago } from './settings.js';
 import * as mail from '../mailreview.js';
 
 export const st = { day: null };
+
+// Top 3 holds still while you work through it: a task you tick stays in its place, ticked, instead of dropping out
+// and having the next task jump up from the list below. Open slots fill from what matters most right now.
+let shownTop = { day: null, ids: [] };
+function stableTop(today) {
+  const done = (t) => t && t.done && D.iso(new Date(t.done)) === today;
+  const kept = shownTop.day === today ? shownTop.ids.map((id) => store.get(id)).map((t) => (done(t) ? t : null)) : [];
+  const fresh = M.topTasks(store.all('task'), today).filter((t) => !kept.some((k) => k?.id === t.id));
+  const top = [];
+  for (let i = 0; i < 3; i++) { const t = kept[i] || fresh.shift(); if (t) top.push(t); }
+  shownTop = { day: today, ids: top.map((t) => t.id) };
+  return top;
+}
 // Apple data that may be out of date says so, instead of looking current.
 function staleNote() {
   const f = sync.appleFresh();
@@ -196,7 +209,7 @@ export function render(sub) {
   const late = day === today ? store.all('task').filter((t) => M.isLate(t, today) || M.isLeftover(t, today)).sort(taskSort) : [];
   const overdue = late.filter((t) => M.isLate(t, today)).length;
   const P = dayPlan(day, today);
-  const top = day === today ? M.topTasks(store.all('task'), today) : [];
+  const top = day === today ? stableTop(today) : [];
   // Tap the day's name or date to jump to any day; the arrows step a day back or forward.
   return `<div class="today"><header class="hero"><div class="daypick"><p class="eyebrow">${esc(hello)}</p><h1>${esc(D.weekday(day))} <span class="caret" aria-hidden="true">${icon('right')}</span></h1>
       <p class="sub">${esc(D.monthDay(day))} · <span lang="he" dir="rtl">${esc(heb.full)}</span>${heb.night ? ' · after sunset' : ''}</p>
