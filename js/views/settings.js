@@ -20,7 +20,7 @@ export function syncText() {
   const s = sync.state;
   return s.busy ? 'Syncing…' : s.error ? s.error : s.last ? `Synced ${ago(s.last)}` : 'Signed in';
 }
-const ACCENTS = [['#ff5a5f', 'Red'], ['#ff7eb6', 'Pink'], ['#b69cff', 'Lavender'], ['#7c5cff', 'Violet'], ['#0088ff', 'Blue'], ['#4cc9f0', 'Sky'], ['#2ec4b6', 'Teal'], ['#5fd3a5', 'Mint'], ['#d9b44a', 'Gold'], ['#ffffff', 'White'], ['#111111', 'Black']];
+const ACCENTS = [['#ff8a5c', 'Coral'], ['#ff5a5f', 'Red'], ['#ff7eb6', 'Pink'], ['#b69cff', 'Lavender'], ['#7c5cff', 'Violet'], ['#0088ff', 'Blue'], ['#4cc9f0', 'Sky'], ['#2ec4b6', 'Teal'], ['#5fd3a5', 'Mint'], ['#d9b44a', 'Gold'], ['#ffffff', 'White'], ['#111111', 'Black']];
 // A row of round swatches, plus one that opens the system color picker for any color at all.
 const colorRow = (name, label, list, cur) => {
   const custom = cur && !list.some(([c]) => c === cur);

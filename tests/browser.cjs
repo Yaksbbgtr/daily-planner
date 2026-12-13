@@ -498,8 +498,8 @@ const srv = http.createServer((q, r) => {
   await phone.evaluate(() => { location.hash = '#/settings'; }); await phone.waitForTimeout(80);
   await phone.screenshot({ path: `${shots}/settings-colors.png` });
   await phone.$eval('[data-act=resetColors]', (el) => el.click()); await phone.waitForTimeout(400);
-  assert.equal(await phone.evaluate(() => getComputedStyle(document.querySelector('[data-act=forceUpdate]')).color), 'rgb(255, 138, 92)');
-  assert.equal(await phone.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(5, 5, 5)');
+  assert.equal(await phone.evaluate(() => getComputedStyle(document.querySelector('[data-act=forceUpdate]')).color), 'rgb(107, 155, 255)');
+  assert.equal(await phone.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(0, 0, 0)');
   // plan the day, wrap it up, and the focus timer
   await mac.evaluate(() => { location.hash = '#/today'; });
   // Regression (overhaul phase 1): it is 1:20 PM and the plan button is still there (it used to vanish at 11 AM).
