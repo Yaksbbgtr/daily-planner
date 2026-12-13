@@ -34,12 +34,10 @@ export const moveTo = (t, date, time = null) => ({ ...fixDue(t), date: date || n
 // "Later": no planned work day, but still the same deadline.
 export const unschedule = (t) => ({ ...fixDue(t), date: null, time: null });
 
-// An Apple Reminders task with a date belongs to that date: it does not show up on Today (Top 3, Now, Replan,
-// Plan your day) before then. Its day is its due date unless you planned a work day for it.
-export const remDay = (t) => (t && t.src === 'rem' ? t.date || dueOf(t) : null);
-export const notYet = (t, today = D.iso()) => !!remDay(t) && remDay(t) > today;
-// The day a task sits on in a day's list: its planned day, or for a reminder with only a due date, that date.
-export const dayOf = (t) => t.date || (t.src === 'rem' ? dueOf(t) : null);
+// A task with a date belongs to that date: it does not show up on Today (Top 3, Now, Replan, Plan your day)
+// before then. Its day is the day you planned to work on it, or else its due date.
+export const dayOf = (t) => (t ? t.date || dueOf(t) : null);
+export const notYet = (t, today = D.iso()) => !!dayOf(t) && dayOf(t) > today;
 
 export const isLate = (t, today = D.iso()) => !t.done && !!dueOf(t) && dueOf(t) < today;
 // Planned for a day that has passed, but its deadline (if any) has not.

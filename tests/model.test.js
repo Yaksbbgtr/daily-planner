@@ -124,16 +124,18 @@ test('estimates learn from finished work', () => {
   assert.equal(M.planLen({}, M.history([])).guess, true);
 });
 
-test('an Apple reminder with a date only shows up on that date', () => {
+test('a task or Apple reminder with a date only shows up on that date', () => {
   const today = '2026-12-13';
   const soon = { id: 'r1', src: 'rem', due: '2026-12-14', date: null, title: 'Call' };
   const now = { id: 'r2', src: 'rem', due: today, date: null, title: 'Pay' };
   const mine = { id: 't1', due: '2026-12-14', date: null, title: 'Report' };
   assert.equal(M.urgency(soon, today), 0);
   assert.ok(M.urgency(now, today) > 0);
-  assert.ok(M.urgency(mine, today) > 0); // a deadline of your own still warns you early
-  assert.deepEqual(M.topTasks([soon, now, mine], today).map((t) => t.id).sort(), ['r2', 't1']);
+  assert.equal(M.urgency(mine, today), 0);
+  assert.ok(M.urgency({ ...mine, due: today }, today) > 0);
+  assert.deepEqual(M.topTasks([soon, now, mine], today).map((t) => t.id), ['r2']);
   assert.equal(M.dayOf(soon), '2026-12-14');
-  assert.equal(M.dayOf(mine), null);
+  assert.equal(M.dayOf(mine), '2026-12-14');
+  assert.equal(M.dayOf({ id: 'x', title: 'No date' }), null);
   assert.equal(M.dayOf({ ...soon, date: '2026-12-13' }), '2026-12-13');
 });

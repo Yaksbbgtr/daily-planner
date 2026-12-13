@@ -12,7 +12,7 @@ const DAYS = 7;
 const span = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`);
 
 // What Replan looks at: work planned for today (not yet at a set time still ahead), work left from before, things
-// past their deadline, and unplanned things due within three days.
+// past their deadline, and unplanned things due today.
 export function scope(today = D.iso(), now = new Date()) {
   const nowM = now.getHours() * 60 + now.getMinutes(), soon = D.addDays(today, 3);
   return store.all('task').filter((t) => {
