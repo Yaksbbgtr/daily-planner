@@ -469,40 +469,34 @@ const srv = http.createServer((q, r) => {
   // looks
   await mac.evaluate(() => { location.hash = '#/today'; }); await mac.waitForTimeout(50); await mac.screenshot({ path: shots + '/today.png' });
   await mac.click('.glancecard.sun'); await mac.waitForSelector('.zlist'); await mac.screenshot({ path: shots + '/zmanim.png' });
-  // looks: each theme, on the phone
+  // Settings > Colors: Light and Dark, on the phone
   await phone.evaluate(() => { location.hash = '#/today'; }); await phone.waitForTimeout(100);
-  for (const t of ['dusk', 'daylight', 'gold', 'ocean']) {
-    await phone.evaluate((t) => { location.hash = '#/settings'; }, t);
-    await phone.click(`.themes input[value=${t}]`, { force: true });
-    // the new look fades in over the whole screen at once
+  for (const [t, th] of [['dark', 'dusk'], ['light', 'daylight']]) {
+    await phone.evaluate(() => { location.hash = '#/settings'; });
+    await phone.click(`input[name=theme][value=${t}]`, { force: true });
+    // the new colors fade in over the whole screen at once
     await phone.waitForTimeout(400);
-    assert.equal(await phone.evaluate(() => document.documentElement.dataset.theme), t);
+    assert.equal(await phone.evaluate(() => document.documentElement.dataset.theme), th);
     await phone.evaluate(() => { location.hash = '#/today'; }); await phone.waitForTimeout(80);
     await phone.screenshot({ path: `${shots}/theme-${t}.png` });
   }
   // Auto follows the system's light or dark appearance, and switches when it changes
   await phone.evaluate(() => { location.hash = '#/settings'; }); await phone.emulateMedia({ colorScheme: 'light' });
-  await phone.click('.themes input[value=auto]', { force: true }); await phone.waitForTimeout(400);
+  await phone.click('input[name=theme][value=auto]', { force: true }); await phone.waitForTimeout(400);
   assert.equal(await phone.evaluate(() => document.documentElement.dataset.theme), 'daylight');
   await phone.emulateMedia({ colorScheme: 'dark' }); await phone.waitForTimeout(400);
   assert.equal(await phone.evaluate(() => document.documentElement.dataset.theme), 'dusk');
-  assert.equal(await phone.evaluate(() => document.querySelector('.themes input[value=auto]').checked), true);
+  assert.equal(await phone.evaluate(() => document.querySelector('input[name=theme][value=auto]').checked), true);
   await phone.emulateMedia({ colorScheme: null });
-  await phone.evaluate(() => { location.hash = '#/settings'; }); await phone.click('.themes input[value=dusk]', { force: true });
-  // your own colors, which reach the other device too
+  await phone.evaluate(() => { location.hash = '#/settings'; }); await phone.click('input[name=theme][value=dark]', { force: true });
+  // your own accent color, which reaches the other device too
   await phone.waitForTimeout(500);
   await phone.click('.swatches input[name=accent][value="#0088ff"]', { force: true }); await phone.waitForTimeout(500);
-  await phone.click('.swatches input[name=bg][value="#ffffff"]', { force: true }); await phone.waitForTimeout(500);
   assert.equal(await phone.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()), '#0088ff');
-  assert.equal(await phone.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(255, 255, 255)');
   await phone.evaluate(() => { location.hash = '#/today'; }); await phone.waitForTimeout(80);
   await phone.screenshot({ path: `${shots}/own-colors.png` });
-  await phone.evaluate(() => { location.hash = '#/settings'; });
-  // button text and highlight colors
-  for (const sel of ['input[name=ink][value="#ffffff"]', 'input[name=hl][value="none"]']) { await phone.$eval('.swatches ' + sel, (el) => el.click()); await phone.waitForTimeout(500); }
-  assert.equal(await phone.evaluate(() => getComputedStyle(document.querySelector('.btnsample .plain')).color), 'rgb(255, 255, 255)');
-  assert.equal(await phone.evaluate(() => getComputedStyle(document.querySelector('.btnsample .plain')).backgroundColor), 'rgba(0, 0, 0, 0)');
-  await phone.screenshot({ path: `${shots}/text-colors.png` });
+  await phone.evaluate(() => { location.hash = '#/settings'; }); await phone.waitForTimeout(80);
+  await phone.screenshot({ path: `${shots}/settings-colors.png` });
   await phone.$eval('[data-act=resetColors]', (el) => el.click()); await phone.waitForTimeout(400);
   assert.equal(await phone.evaluate(() => getComputedStyle(document.querySelector('[data-act=forceUpdate]')).color), 'rgb(255, 138, 92)');
   assert.equal(await phone.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(5, 5, 5)');

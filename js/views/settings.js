@@ -20,32 +20,29 @@ export function syncText() {
   const s = sync.state;
   return s.busy ? 'Syncing…' : s.error ? s.error : s.last ? `Synced ${ago(s.last)}` : 'Signed in';
 }
-const ACCENTS = [['#ff8a5c', 'Coral'], ['#ff5a5f', 'Red'], ['#ff7eb6', 'Pink'], ['#b69cff', 'Lavender'], ['#7c5cff', 'Violet'], ['#0088ff', 'Blue'], ['#4cc9f0', 'Sky'], ['#2ec4b6', 'Teal'], ['#5fd3a5', 'Mint'], ['#d9b44a', 'Gold'], ['#ffffff', 'White'], ['#111111', 'Black']];
-const BGS = [['#000000', 'Black'], ['#121212', 'Charcoal'], ['#1c1c1e', 'Graphite'], ['#0f1724', 'Navy'], ['#0f1a14', 'Forest'], ['#1a1210', 'Espresso'], ['#f5f1eb', 'Cream'], ['#ffffff', 'White']];
-const INKS = [['#ffffff', 'White'], ['#d6d6d6', 'Silver'], ['#8e8e93', 'Grey'], ['#e8d9a8', 'Champagne'], ['#d9b44a', 'Gold'], ['#ff5a5f', 'Red'], ['#0088ff', 'Blue'], ['#5fd3a5', 'Mint'], ['#b69cff', 'Lavender'], ['#111111', 'Black']];
-const HLS = [['none', 'No highlight'], ['#ffffff', 'White'], ['#8e8e93', 'Grey'], ['#d9b44a', 'Gold'], ['#ff5a5f', 'Red'], ['#0088ff', 'Blue'], ['#5fd3a5', 'Mint'], ['#b69cff', 'Lavender'], ['#000000', 'Black']];
+const ACCENTS = [['#ff5a5f', 'Red'], ['#ff7eb6', 'Pink'], ['#b69cff', 'Lavender'], ['#7c5cff', 'Violet'], ['#0088ff', 'Blue'], ['#4cc9f0', 'Sky'], ['#2ec4b6', 'Teal'], ['#5fd3a5', 'Mint'], ['#d9b44a', 'Gold'], ['#ffffff', 'White'], ['#111111', 'Black']];
 // A row of round swatches, plus one that opens the system color picker for any color at all.
 const colorRow = (name, label, list, cur) => {
   const custom = cur && !list.some(([c]) => c === cur);
   return `<fieldset class="swatches"><legend>${label}</legend><div class="row">
-    <label title="The look's own"><input type="radio" name="${name}" value="" data-change="${name}" ${cur ? '' : 'checked'} aria-label="The look's own ${label.toLowerCase()}"><span class="auto">Look</span></label>
+    <label title="Default"><input type="radio" name="${name}" value="" data-change="${name}" ${cur ? '' : 'checked'} aria-label="Default ${label.toLowerCase()}"><span class="auto def"></span></label>
     ${list.map(([c, n]) => `<label title="${n}"><input type="radio" name="${name}" value="${c}" data-change="${name}" ${cur === c ? 'checked' : ''} aria-label="${n}"><span style="background:${c === 'none' ? 'transparent' : c}" class="${c === 'none' ? 'nohl' : ''}"></span></label>`).join('')}
-    <label class="pick" title="Any color"><input type="color" value="${esc(cur || ({ bg: '#000000', ink: '#ffffff', hl: '#8e8e93' }[name] || '#ff8a5c'))}" data-change="${name}" aria-label="Pick any ${label.toLowerCase()}"><span ${custom ? `style="background:${esc(cur)}" class="on"` : ''}>${custom ? '' : '+'}</span></label>
+    <label class="pick" title="Any color"><input type="color" value="${esc(cur || '#ff8a5c')}" data-change="${name}" aria-label="Pick any ${label.toLowerCase()}"><span ${custom ? `style="background:${esc(cur)}" class="on"` : ''}>${custom ? '' : '+'}</span></label>
   </div></fieldset>`;
 };
+// Light, Dark or Auto; looks from before (Dusk, Daylight, Gold, Ocean) count as Dark or Light.
+const themePick = () => { const t = store.local.get('theme') || store.settings().theme; return t === 'auto' ? 'auto' : t === 'light' || t === 'daylight' ? 'light' : 'dark'; };
 export function render() {
   const s = store.settings(), a = sync.apple(), on = !!sync.state.user;
   const opt = (v, t, cur) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${t}</option>`;
   const custom = s.loc && !CITIES.includes(s.loc.name);
   const cals = a ? [...new Map(a.events.map((e) => [e.cal, e.color])).entries()].sort() : [];
   return `<header class="bar"><div class="crumb"><a class="roundbtn" href="#/today" aria-label="Back to Today">${icon('left')}</a><h1>Settings</h1></div></header><div class="narrow">
-  <section class="card"><header><h2>Look</h2></header><div class="pad"><div class="themes" role="radiogroup" aria-label="Look">${[['auto', 'Auto', 'linear-gradient(135deg,#f5f1eb 50%,#050505 50%)'], ['dusk', 'Dusk', 'linear-gradient(135deg,#050505 50%,#ff8a5c 50%)'], ['daylight', 'Daylight', 'linear-gradient(135deg,#f5f1eb 50%,#b23a0e 50%)'], ['gold', 'Gold', 'linear-gradient(135deg,#0a0a0a 50%,#d9b44a 50%)'], ['ocean', 'Ocean', 'linear-gradient(135deg,#13222e 50%,#4cc9f0 50%)']].map(([v, n, g]) => `<label><input type="radio" name="theme" value="${v}" data-change="theme" ${(store.local.get('theme') || 'dusk') === v ? 'checked' : ''}><span class="sw" style="background:${g}"></span>${n}</label>`).join('')}</div>
+  <section class="card"><header><h2>Colors</h2></header><div class="pad">
+    <fieldset class="mode"><legend>Appearance</legend><div class="seg wide three" role="radiogroup" aria-label="Appearance">${[['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']].map(([v, n]) => `<label><input type="radio" name="theme" value="${v}" data-change="theme" ${themePick() === v ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div>
+    <p class="hint">Auto matches your phone or Mac: light by day, dark when it is dark.</p></fieldset>
     ${colorRow('accent', 'Accent color', ACCENTS, s.accent)}
-    ${colorRow('bg', 'Background', BGS, s.bg)}
-    ${colorRow('ink', 'Button text', INKS, s.ink)}
-    ${colorRow('hl', 'Button highlight', HLS, s.hl)}
-    <p class="hint btnsample">Buttons like <span class="plain">Add</span> <span class="plain">Past days</span> and the tab you're on. The highlight follows the button text unless you pick one.</p>
-    ${s.accent || s.bg || s.ink || s.hl ? '<button class="plain" data-act="resetColors">Use the look’s own colors</button>' : ''}</div></section>
+    ${s.accent ? '<button class="plain" data-act="resetColors">Use the default color</button>' : ''}</div></section>
   <section class="card"><header><h2>Checklists</h2></header><div class="pad"><p class="hint">The daily checklist on Today has Morning, Afternoon, Evening and Night. Add checklists of your own (like Workout or Shabbos prep); they come back fresh each day too.</p>${myChecklists().map((c) => `<button class="calrow ckrow" data-act="editCkList" data-id="${esc(c.id)}"><span class="ckic" aria-hidden="true">${glyph(c.emoji || 'list-todo')}</span><span class="nm" dir="auto">${esc(c.title)}</span><span class="hint">${((n) => `${n} item${n === 1 ? '' : 's'}`)(store.all('routine').filter((r) => !r.del && r.part === c.id).length)}</span>${icon('right')}</button>`).join('')}<div class="links"><button class="plain" data-act="editCkList">+ New checklist</button></div></div></section>
   <section class="card"><header><h2>Jewish calendar</h2></header><div class="pad">
     <label>Location <select data-change="city">${opt('', 'Not set', s.loc ? 'x' : '')}${custom ? opt('keep', esc(s.loc.name), 'keep') : ''}${CITIES.map((c) => opt(c, c, s.loc?.name)).join('')}</select></label>
