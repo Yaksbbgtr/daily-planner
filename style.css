@@ -392,6 +392,7 @@ legend { font-size: 14px; font-weight: 700; color: var(--soft); margin-bottom: 8
 
 /* swipe on task rows: right finishes, left moves to tomorrow */
 li.task { touch-action: pan-y; }
+li.task.leaving { overflow: hidden; pointer-events: none; }
 li.task.swiping { overflow: hidden; }
 li.task.swiping > * { transform: translateX(var(--sx, 0)); transition: none; }
 li.task > * { transition: transform .25s cubic-bezier(.3, 1.3, .5, 1); }

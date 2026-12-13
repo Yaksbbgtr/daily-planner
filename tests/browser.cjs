@@ -244,6 +244,18 @@ const srv = http.createServer((q, r) => {
   await mac.evaluate(() => { location.hash = '#/tasks'; });
   await mac.clock.runFor(1500);
   await mac.waitForFunction(() => /From phone/.test(document.querySelector('main').textContent));
+  // Ticking a task far down the list: the page stays still, and the task folds away instead of vanishing.
+  for (let i = 1; i <= 14; i++) { await phone.fill('#newtask', `Jump test ${i}`); await phone.press('#newtask', 'Enter'); }
+  const jt = phone.locator('main li.task .text', { hasText: 'Jump test 9' });
+  await jt.evaluate((e) => scrollBy(0, e.getBoundingClientRect().top - 400));
+  const at = await phone.evaluate(() => { const r = [...document.querySelectorAll('main li.task')].find((l) => /Jump test 8$/.test(l.textContent.trim())) || [...document.querySelectorAll('main li.task')].find((l) => l.textContent.includes('Jump test 8')); return { y: scrollY, top: r.getBoundingClientRect().top }; });
+  assert.ok(at.y > 100, 'the tasks page scrolls on a phone');
+  const bb = await jt.boundingBox();
+  await phone.touchscreen.tap(bb.x + 20, bb.y + bb.height / 2);
+  const tapped = await phone.evaluate(() => ({ top: [...document.querySelectorAll('main li.task:not(.leaving)')].find((l) => l.textContent.includes('Jump test 8')).getBoundingClientRect().top, ghost: !!document.querySelector('li.task.leaving') }));
+  assert.ok(Math.abs(tapped.top - at.top) < 2, `the row above the ticked task stays put (${at.top} -> ${tapped.top})`);
+  assert.ok(tapped.ghost, 'the ticked task folds away');
+  await phone.evaluate(() => document.querySelector('#toast button')?.click());
   // email to tasks: the setup sheet hands over a script with the key filled in
   await mac.evaluate(() => { location.hash = '#/settings'; });
   await mac.click('[data-act=mailSetup]'); await mac.waitForSelector('#mailscript');

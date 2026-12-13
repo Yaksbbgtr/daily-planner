@@ -164,13 +164,74 @@ nav.addEventListener('pointercancel', endDrag);
 // A drag must not also count as a tap on the tab it started on.
 nav.addEventListener('click', (e) => { if (nav.dataset.justDragged) { e.preventDefault(); delete nav.dataset.justDragged; } }, true);
 
+// Safari does not keep the page still when the content above what you are looking at changes size, and a redraw
+// replaces everything anyway. So before a redraw note where the item nearest the last tap sits on screen, and after
+// it scroll by however far that item moved. What was tapped is left out, since a finished task may move away.
+let lastTap = null;
+main.addEventListener('pointerdown', (e) => { const a = e.target.closest('[data-id]'); lastTap = { y: e.clientY, at: Date.now(), id: a?.dataset.id }; }, true);
+const onScreen = (el) => !el.closest('details:not([open]) > :not(summary)') && (el.checkVisibility ? el.checkVisibility() : el.getClientRects().length > 0);
+const keyOf = (el) => `${el.dataset.act || el.tagName}|${el.dataset.id}|${el.dataset.day || ''}`;
+function anchorOf() {
+  if (scrollY < 1) return null;
+  const tap = lastTap && Date.now() - lastTap.at < 2000 ? lastTap : null, seen = new Map(), list = [];
+  for (const el of main.querySelectorAll('[data-id]')) {
+    const k = keyOf(el), n = seen.get(k) || 0;
+    seen.set(k, n + 1);
+    if (tap && el.dataset.id === tap.id) continue;
+    const r = el.getBoundingClientRect();
+    if (!r.height || r.bottom < 0 || r.top > innerHeight || !onScreen(el)) continue;
+    list.push({ k, n, top: r.top });
+  }
+  if (!list.length) return null;
+  const y = tap ? tap.y : 0;
+  return list.sort((a, b) => Math.abs(a.top - y) - Math.abs(b.top - y)).slice(0, 6);
+}
+function holdPlace(list) {
+  if (!list) return;
+  for (const a of list) {
+    const el = [...main.querySelectorAll('[data-id]')].filter((x) => keyOf(x) === a.k)[a.n];
+    if (!el || !onScreen(el)) continue;
+    const d = el.getBoundingClientRect().top - a.top;
+    if (Math.abs(d) > 1) scrollBy(0, d);
+    return;
+  }
+}
+// A finished task does not vanish at once: a copy stays in its place, ticked, then folds away, so the rows
+// below slide up instead of jumping. The copy goes in during the redraw, before the page is held in place.
+let folding = null;
+function foldAway(li, id) {
+  if (!li || !smoothish()) return;
+  const prev = li.previousElementSibling?.querySelector('[data-act=toggleTask]')?.dataset.id;
+  const next = li.nextElementSibling?.querySelector('[data-act=toggleTask]')?.dataset.id;
+  const ghost = li.cloneNode(true);
+  folding = () => {
+    const shown = [...main.querySelectorAll('li [data-act=toggleTask]')].some((x) => x.dataset.id === id && onScreen(x));
+    if (shown) return;
+    const rowOf = (tid) => tid && [...main.querySelectorAll('li [data-act=toggleTask]')].find((x) => x.dataset.id === tid && onScreen(x))?.closest('li');
+    const p = rowOf(prev), n = p ? null : rowOf(next);
+    if (!p && !n) return;
+    ghost.classList.add('done', 'leaving');
+    ghost.classList.remove('swiping', 'armed');
+    ghost.inert = true;
+    ghost.querySelector('[role=checkbox]')?.setAttribute('aria-checked', 'true');
+    if (p) p.after(ghost); else n.before(ghost);
+    const h = ghost.offsetHeight;
+    const go = ghost.animate([{ height: h + 'px', opacity: 1 }, { height: h + 'px', opacity: 1, offset: 0.55 }, { height: '0px', opacity: 0, paddingTop: 0, paddingBottom: 0, marginTop: 0, marginBottom: 0, borderWidth: 0 }], { duration: 700, easing: 'ease-in-out', fill: 'forwards' });
+    go.onfinish = go.oncancel = () => ghost.remove();
+  };
+}
+const smoothish = () => !matchMedia('(prefers-reduced-motion: reduce)').matches && !!Element.prototype.animate;
+
 function render() {
   // Keep what is being typed: a redraw restores the focused field and its cursor.
   const a = document.activeElement;
   const typing = a && main.contains(a) && a.id && 'value' in a && a.type !== 'file' ? { id: a.id, of: a.dataset.day || a.dataset.id, value: a.value, s: a.selectionStart, e: a.selectionEnd, text: /^(text|search|password|textarea)$/.test(a.type) } : null;
   const focusKey = a && main.contains(a) && !typing && a.dataset.act ? [a.dataset.act, a.dataset.id, a.dataset.day] : null;
+  const anchor = anchorOf();
   main.innerHTML = VIEWS[route[0]].render(route[1], route[2]);
   VIEWS[route[0]].after?.(main);
+  const f = folding; folding = null; f?.();
+  holdPlace(anchor);
   // The checklist tiles scroll sideways once there are more than four: keep the chosen one in sight.
   const ckOn = main.querySelector('.parts [aria-pressed=true]');
   if (ckOn && ckOn.parentElement.scrollWidth > ckOn.parentElement.clientWidth) {
@@ -272,7 +333,12 @@ const ACT = {
     const kind = el.dataset.kind || (route[0] === 'tasks' ? 'task' : null);
     E.quickAdd({ kind, time: el.dataset.time || null, date: el.dataset.date || (route[0] === 'calendar' && calendar.st.mode !== 'list' ? calendar.st.sel : null) });
   },
-  toggleTask: (el) => E.toggleTask(el.dataset.id),
+  toggleTask: (el) => {
+    const id = el.dataset.id, t = store.get(id);
+    if (t && !t.done) foldAway(el.closest('li.task'), id);
+    E.toggleTask(id);
+    folding = null;
+  },
   editTask: (el) => E.editTask(store.get(el.dataset.id)),
   openEvent: (el) => {
     const { id, day, occ } = el.dataset;
@@ -617,7 +683,7 @@ function endSwipe(e) {
   s.li.classList.remove('swiping', 'armed');
   s.li.style.removeProperty('--sx');
   swipedRow = s.li;
-  if (s.dx > 90) E.toggleTask(s.id);
+  if (s.dx > 90) { foldAway(s.li, s.id); E.toggleTask(s.id); folding = null; }
   else if (s.dx < -90) {
     const t = store.get(s.id);
     // The work moves to tomorrow; the deadline stays where it was.
