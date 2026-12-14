@@ -33,7 +33,7 @@ export function dayTime(day, today = D.iso(), { skip = new Set(), now = new Date
   // Free time to work in: within working hours, from now on today, around everything timed (with the buffer), on
   // days that are not Shabbos or Yom Tov, and ending an hour (prepMin) before candle lighting.
   const s = store.settings(), W = S.workOf(s);
-  const busy = timed.filter((x) => x.kind !== 'zman' && !(x.kind === 'task' && (x.t.done || skip.has(x.t.id)))).map((x) => (x.kind === 'event'
+  const busy = timed.filter((x) => x.kind !== 'zman' && !(x.kind === 'task' && (x.t.done || skip.has(x.t.id))) && !(x.kind === 'routine' && x.b.open)).map((x) => (x.kind === 'event'
     ? (x.e.time ? S.stretch(x.e.time, x.e.end, 30) : { s: 0, e: S.mins(x.e.end) })
     : x.kind === 'routine' ? S.stretch(x.at, x.end, 15)
     : S.stretch(x.at, null, M.leftOf(x.t).min)));
