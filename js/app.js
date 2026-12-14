@@ -580,7 +580,12 @@ const ACT = {
     else { store.change(() => store.put({ id, k: 'tefillin', day: el.dataset.day })); toast('Tefillin: done for today'); }
   },
   sampleRoutine: () => checklist.sample(),
-  editBlock: (el) => regular.edit(el.dataset.id ? store.get(el.dataset.id) : null),
+  editBlock: (el) => regular.edit(el.dataset.id ? store.get(el.dataset.id) : null, { type: el.dataset.type, day: el.dataset.day }),
+  pickDayType: (el) => { regular.st.type = el.dataset.id; render(); },
+  editDayType: (el) => regular.editType(el.dataset.id ? regular.typeById(el.dataset.id) : null),
+  copyDayType: (el) => regular.copyInto(el.dataset.id),
+  editDaySpan: (el) => regular.editSpan(el.dataset.id ? store.get(el.dataset.id) : null),
+  dayType: (el) => regular.editSpan(null, el.dataset.day),
   sampleDay: () => regular.sample(),
   editCkList: (el) => checklist.editList(el.dataset.id ? store.get(el.dataset.id) : null),
   toggleStep: (el) => E.toggleStep(el.dataset.id, el.dataset.step),

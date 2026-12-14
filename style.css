@@ -1,10 +1,10 @@
-/* Daily Planner, redesigned 2026-12-13 with Apple's Human Interface Guidelines (apple-design-skill): iOS grouped backgrounds, SF type scale, a tekhelet-blue accent and amber for Shabbos and Yom Tov. Dark (dusk) or Light (daylight), or Auto to follow the system, plus your own accent color, picked in Settings > Colors; every color comes from these tokens. */
+/* Daily Planner, redesigned 2026-12-13 with Apple's Human Interface Guidelines (apple-design-skill): iOS grouped backgrounds, SF type scale, a tekhelet-blue accent, and a softer tekhelet for Shabbos and Yom Tov (amber until 2026-12-14; the user asked for no gold left anywhere). Dark (dusk) or Light (daylight), or Auto to follow the system, plus your own accent color, picked in Settings > Colors; every color comes from these tokens. */
 :root, [data-theme=dusk] {
   color-scheme: dark;
   --bg: #000000; --bg-glow: transparent; --card: #1c1c1e; --card2: #2c2c2e; --line: rgb(84 84 88 / .55);
   --ink: #ffffff; --soft: #a1a1a8; --faint: #8e8e93;
   --accent: #6b9bff; --accent2: #b69cff; --on-accent: #06142e;
-  --holy: #ffc66e; --holy-bg: rgb(255 198 110 / .14); --good: #30d158; --late: #ff6961;
+  --holy: #9dbcff; --holy-bg: rgb(157 188 255 / .14); --good: #30d158; --late: #ff6961;
   --fill: rgb(120 120 128 / .24); --seg-on: #636366;
   --dock-bg: rgb(30 30 32 / .82); --shadow: 0 8px 28px rgb(0 0 0 / .5);
 }
@@ -13,7 +13,7 @@
   --bg: #f2f2f7; --bg-glow: transparent; --card: #ffffff; --card2: #eeeef3; --line: rgb(60 60 67 / .18);
   --ink: #000000; --soft: #636366; --faint: #6e6e73;
   --accent: #1f5bd8; --accent2: #6941c6; --on-accent: #ffffff;
-  --holy: #8f5300; --holy-bg: #fff3dc; --good: #1a7f37; --late: #d70015;
+  --holy: #1d4fb8; --holy-bg: #e6eeff; --good: #1a7f37; --late: #d70015;
   --fill: rgb(120 120 128 / .12); --seg-on: #ffffff;
   --dock-bg: rgb(255 255 255 / .82); --shadow: 0 8px 24px rgb(0 0 0 / .12);
 }
@@ -847,7 +847,7 @@ dialog form > header h2 { min-width: 0; overflow: hidden; text-overflow: ellipsi
    - Type: SF Pro on Apple's Dynamic Type scale: Large Title 34 bold, Title 3 20 for section headers, Body 17,
      Subhead 15 for secondary lines, Footnote 13 for hints; nothing under 11 (typography.md › Ensuring legibility).
    - Color: iOS grouped backgrounds (#f2f2f7 / #000) with plain white or #1c1c1e cells and no borders; every text pair
-     4.5:1 or better (accessibility.md › Vision). One accent, tekhelet blue, for actions only; amber stays the
+     4.5:1 or better (accessibility.md › Vision). One accent, tekhelet blue, for actions only; the softer tekhelet (--holy) is the
      signature for the Jewish calendar (branding.md: brand color saved for primary actions and status).
    - Controls: segmented controls are a gray track with a raised selected segment (segmented-controls.md); prominent
      buttons are flat, without glows (buttons.md › Style); hit areas stay 44 px (accessibility.md › Mobility).
@@ -927,7 +927,7 @@ button:active, a:active { transform: none; opacity: .7; }
 .moretile .nm { font-size: 17px; font-weight: 600; }
 details.fold > summary { font-size: 17px; font-weight: 600; color: var(--ink); }
 
-/* Calendar: today is a filled red-free accent circle, Shabbos and Yom Tov stay amber */
+/* Calendar: today is a filled red-free accent circle, Shabbos and Yom Tov in --holy */
 .wds { font-size: 13px; font-weight: 600; }
 .cell .top b { font-weight: 500; font-size: 18px; }
 .cell.now .top b { box-shadow: none; color: var(--accent); font-weight: 700; }
@@ -1079,3 +1079,28 @@ main { padding-top: calc(env(safe-area-inset-top) + 64px); padding-bottom: calc(
 .timeline .rblock .t { color: var(--soft); font-weight: 600; }
 .rbrow .nm .hint { display: block; font-weight: 400; }
 .rbrow > .hint { white-space: nowrap; }
+
+/* Kinds of day (js/regular.js): in the calendar the regular day sits behind events and tasks. */
+.tb.rb { z-index: 0; background: color-mix(in srgb, var(--ink) 5%, var(--card)); border-left: 3px solid color-mix(in srgb, var(--ink) 18%, transparent); color: var(--soft); border-radius: 6px; }
+.tb.rb b { font-weight: 600; color: var(--soft); }
+.tb.rb.open { background: color-mix(in srgb, var(--good) 9%, var(--card)); border-left-color: color-mix(in srgb, var(--good) 55%, transparent); }
+.one .tb.rb { left: 0; width: 100%; }
+.one .tb.rb .bubble { background: transparent; color: var(--soft); }
+.seven .tb.rb { left: 0; width: 100%; padding: 1px 2px; }
+.seven .tb.rb b { font-size: 9.5px; -webkit-line-clamp: 2; }
+.tb.rb.short b { -webkit-line-clamp: 1; }
+.tg-day .rbset { font-style: normal; font-size: 9.5px; font-weight: 750; color: var(--accent); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; }
+.rbchip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 14px; border-radius: 999px; font-size: 14px; font-weight: 650; }
+.rbchip.set { background: color-mix(in srgb, var(--accent) 18%, var(--card)); color: var(--ink); }
+.card > header .rbchip { margin-left: auto; margin-right: 8px; }
+.rbsub { font-size: 17px; font-weight: 700; margin: 4px 0 8px; }
+.rbtype { margin: 0 0 6px; }
+.rbtype .plain { padding: 0; min-height: 0; font: inherit; color: var(--accent); }
+#regular .parts { grid-auto-columns: calc((100% - 32px) / 4.4); }
+.one .tb.rb.short { padding: 2px 10px; }
+.one .tb.rb.short .tx > span { display: none; }
+.one .tb.rb.short b { font-size: 13px; }
+.tb.rb.tiny { padding-top: 0; padding-bottom: 0; align-items: center; }
+.tb.rb.tiny .bubble { display: none; }
+.one .tb.rb.tiny b { font-size: 11.5px; line-height: 1.1; }
+.seven .tb.rb.tiny b { display: none; }

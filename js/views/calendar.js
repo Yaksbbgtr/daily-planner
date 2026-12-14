@@ -7,6 +7,7 @@ import { taskRow } from '../editors.js';
 import { color, esc, icon } from '../ui.js';
 import { eventRows, jewishChips } from './today.js';
 import { switcher } from './plan.js';
+import * as R from '../regular.js';
 
 export const st = { ym: null, sel: null, mode: 'month' };
 export function select(day) { st.sel = day; st.ym = day.slice(0, 7); }
@@ -82,17 +83,25 @@ function block(it, d, wide) {
   const t = it.t;
   return `<button class="tb task ${t.done ? 'done' : ''} ${it.b - it.a < 45 ? 'short' : ''}" data-act="editTask" data-id="${esc(t.id)}" style="${pos};--c:${color(t.color)}">${wide ? `<span class="bubble" aria-hidden="true">${emojiOf(t)}</span>` : ''}<span class="tx"><b dir="auto">${esc(t.title)}</b><span>${esc(when(it.a, it.b))}</span></span></button>`;
 }
+// Your regular day sits behind everything else, across the whole column; tap a time to change it.
+function bands(d, wide) {
+  return R.on(d).map((b) => {
+    const a = mins(b.at), e = b.end ? (mins(b.end) > a ? mins(b.end) : 1440) : Math.min(1440, a + 15);
+    const top = (a / 60) * 100, h = ((e - a) / 60) * 100;
+    return `<button class="tb rb ${b.open ? 'open' : ''} ${e - a < 45 ? 'short' : ''} ${e - a < 25 ? 'tiny' : ''}" data-act="editBlock" data-id="${esc(b.id)}" data-day="${d}" style="top:calc(${top.toFixed(3)} * var(--hh) / 100);height:calc(${h.toFixed(3)} * var(--hh) / 100 - 1px)" aria-label="${esc(b.title)}, ${esc(R.range(b))}. Regular day">${wide ? `<span class="bubble" aria-hidden="true">${emojiOf({ ...b, k: 'routine' })}</span>` : ''}<span class="tx"><b dir="auto">${esc(b.title)}</b>${wide ? `<span>${esc(R.range(b))}${b.open ? ' · open for tasks' : ''}</span>` : ''}</span></button>`;
+  }).join('');
+}
 function grid(days, today) {
   const wide = days.length === 1;
   const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
-  const head = wide ? '' : `<div class="tg-head"><span></span>${days.map((d) => `<button class="tg-day ${d === today ? 'now' : ''} ${d === st.sel ? 'sel' : ''} ${J.isRestDay(d) ? 'rest' : ''}" data-act="calDay" data-day="${d}" aria-label="${esc(D.shortDay(d))}"><span>${esc(D.weekday(d).slice(0, 3))}</span><b>${+d.slice(8)}</b><i lang="he">${esc(J.day(d).dayNum)}</i></button>`).join('')}</div>`;
+  const head = wide ? '' : `<div class="tg-head"><span></span>${days.map((d) => `<button class="tg-day ${d === today ? 'now' : ''} ${d === st.sel ? 'sel' : ''} ${J.isRestDay(d) ? 'rest' : ''}" data-act="calDay" data-day="${d}" aria-label="${esc(D.shortDay(d))}"><span>${esc(D.weekday(d).slice(0, 3))}</span><b>${+d.slice(8)}</b><i lang="he">${esc(J.day(d).dayNum)}</i>${R.isOverride(d) ? `<em class="rbset">${esc(R.typeOf(d).title)}</em>` : ''}</button>`).join('')}</div>`;
   const ad = days.map((d) => `<div class="tg-ad">${allDayOn(d)}</div>`);
   const hasAd = ad.some((x) => x !== '<div class="tg-ad"></div>');
   return `<div class="tgrid ${wide ? 'one' : 'seven'}" style="--n:${days.length}">${head}
     ${hasAd ? `<div class="tg-adrow"><span class="tg-adl">all day</span>${ad.join('')}</div>` : ''}
     <div class="tg-body" id="tgbody"><div class="tg-cols"><div class="tg-hours">${HOURS.map((h) => `<span>${h ? hourName(h) : ''}</span>`).join('')}</div>
     ${days.map((d) => `<div class="tg-col ${d === today ? 'now' : ''}">${HOURS.map((h) => `<button class="tg-slot" data-act="quickAdd" data-kind="event" data-date="${d}" data-time="${p2(h)}:00" aria-label="Add at ${hourName(h)} on ${esc(D.shortDay(d))}" tabindex="-1"></button>`).join('')}
-      ${timedOn(d).map((it) => block(it, d, wide)).join('')}${d === today ? `<i class="tg-now" style="top:calc(${((nowM / 60) * 100).toFixed(2)} * var(--hh) / 100)"></i>` : ''}</div>`).join('')}</div></div></div>`;
+      ${bands(d, wide)}${timedOn(d).map((it) => block(it, d, wide)).join('')}${d === today ? `<i class="tg-now" style="top:calc(${((nowM / 60) * 100).toFixed(2)} * var(--hh) / 100)"></i>` : ''}</div>`).join('')}</div></div></div>`;
 }
 export const scroll = { y: null };
 // After drawing: open the hours at the last place you were, or around now (or 7 AM).
@@ -118,7 +127,7 @@ export function render() {
   if (mode === 'week') return head + grid(Array.from({ length: 7 }, (_, i) => D.addDays(wk, i)), today);
   if (mode === 'day') {
     const items = J.day(st.sel).items;
-    return head + `${items.length ? `<div class="chips">${jewishChips(items)}</div>` : ''}` + grid([st.sel], today);
+    return head + `<div class="chips">${R.dayChip(st.sel)}${jewishChips(items)}</div>` + grid([st.sel], today);
   }
   if (st.mode === 'list') {
     let out = '';
