@@ -222,12 +222,12 @@ const srv = http.createServer((q, r) => {
   assert.equal(await mac.locator('.parts button', { hasText: 'Workout' }).count(), 0);
   assert.equal(await mac.evaluate(() => import('./js/store.js').then((s) => s.all('routine').filter((r) => r.title === 'Pushups').length)), 0);
   // sync: sign in, then a change on one device shows up on the other by itself
-  await mac.evaluate(() => { location.hash = '#/settings'; });
+  await mac.evaluate(() => { location.hash = '#/settings/account'; });
   await mac.click('[data-act=signIn]');
   await mac.waitForFunction(() => /Synced/.test(document.querySelector('#syncline')?.textContent));
   assert.match(await mac.textContent('main'), /me@example\.com/);
   const phone = await device({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-  await phone.evaluate(() => { location.hash = '#/settings'; });
+  await phone.evaluate(() => { location.hash = '#/settings/account'; });
   await phone.click('[data-act=signIn]');
   await phone.waitForFunction(() => /Synced/.test(document.querySelector('#syncline')?.textContent));
   await phone.evaluate(() => { location.hash = '#/today'; });
@@ -260,11 +260,12 @@ const srv = http.createServer((q, r) => {
   assert.ok(tapped.ghost, 'the ticked task folds away');
   await phone.evaluate(() => document.querySelector('#toast button')?.click());
   // email to tasks: the setup sheet hands over a script with the key filled in
-  await mac.evaluate(() => { location.hash = '#/settings'; });
+  await mac.evaluate(() => { location.hash = '#/settings/email'; });
   await mac.click('[data-act=mailSetup]'); await mac.waitForSelector('#mailscript');
   assert.match(await mac.inputValue('#mailscript'), /const KEY = "[0-9a-f]{64}";[\s\S]*rpc\/add_mail/);
   await mac.click('#sheet [data-close]');
   // phone widget: the setup sheet hands over a Scriptable script with a read-only key
+  await mac.evaluate(() => { location.hash = '#/settings/widget'; });
   await mac.click('[data-act=widgetSetup]'); await mac.waitForSelector('#widgetscript');
   assert.match(await mac.inputValue('#widgetscript'), /const KEY = "[0-9a-f]{64}";[\s\S]*rpc\/widget_data/);
   await mac.click('#sheet [data-close]');
@@ -279,7 +280,7 @@ const srv = http.createServer((q, r) => {
   await phone.clock.runFor(1500);
   await phone.waitForFunction(() => /Made offline/.test(document.querySelector('main').textContent));
   // Apple Calendar through the Mac key
-  await phone.evaluate(() => { location.hash = '#/settings'; });
+  await phone.evaluate(() => { location.hash = '#/settings/apple'; });
   await phone.click('[data-act=macKey]');
   const key = await phone.inputValue('#mackey');
   assert.match(key, /^[0-9a-f]{64}$/);
@@ -452,7 +453,7 @@ const srv = http.createServer((q, r) => {
   assert.equal(await phone.evaluate(() => window.__draws), 1, 'new list draws once');
   await phone.evaluate(() => window.__mo.disconnect());
   // signing out keeps the data here
-  await phone.evaluate(() => { location.hash = '#/settings'; });
+  await phone.evaluate(() => { location.hash = '#/settings/account'; });
   await phone.click('[data-act=signOut]');
   await phone.waitForSelector('[data-act=signIn]');
   await phone.evaluate(() => { location.hash = '#/tasks'; });
@@ -489,7 +490,7 @@ const srv = http.createServer((q, r) => {
   await phone.evaluate(() => { location.hash = '#/settings'; }); await phone.waitForTimeout(80);
   await phone.screenshot({ path: `${shots}/settings-colors.png` });
   await phone.$eval('[data-act=resetColors]', (el) => el.click()); await phone.waitForTimeout(400);
-  assert.equal(await phone.evaluate(() => getComputedStyle(document.querySelector('[data-act=forceUpdate]')).color), 'rgb(107, 155, 255)');
+  assert.equal(await phone.evaluate(() => getComputedStyle(document.querySelector('[data-act=locate]')).color), 'rgb(107, 155, 255)');
   assert.equal(await phone.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(0, 0, 0)');
   // plan the day, wrap it up, and the focus timer
   await mac.evaluate(() => { location.hash = '#/today'; });
@@ -629,7 +630,10 @@ const srv = http.createServer((q, r) => {
   await mac.selectOption('[data-change=quiet]', '22:00-07:00');
   assert.deepEqual(await mac.evaluate(() => import('./js/store.js').then((s) => [s.settings().quietFrom, s.settings().quietTo])), ['22:00', '07:00']);
   await mac.waitForSelector('[data-change=quietEvents]');
+  // the rarely changed settings are a tap away, each on its own page
+  await mac.click('.morerow[href="#/settings/shortcuts"]'); await mac.waitForSelector('[data-copylink]');
   assert.ok(await mac.locator('[data-copylink]').count() >= 3);
+  await mac.click('.crumb a[href="#/settings"]'); await mac.waitForSelector('.morelist');
   // offline through the service worker
   const c = await b.newContext(); const off = await c.newPage(); await off.goto(url);
   await off.evaluate(() => navigator.serviceWorker.ready); await off.reload(); await off.waitForSelector('.hero');

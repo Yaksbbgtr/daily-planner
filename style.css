@@ -1019,3 +1019,15 @@ main { padding-top: calc(env(safe-area-inset-top) + 64px); padding-bottom: calc(
 #drawer a[aria-current] { background: var(--card); font-weight: 600; }
 #drawer a:active { background: var(--card2); }
 @media (prefers-reduced-motion: reduce) { #drawer .panel, #drawer .scrim { transition: none; } }
+
+/* Settings: the often-changed things on the first page, everything else one tap away (2026-12-13) */
+.narrow.sub > .card > header h2 { visibility: hidden; }
+.narrow.sub > .card > header:not(:has(button, a)) { display: none; }
+.morelist > li { display: block; }
+.morerow { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px 8px 16px; color: var(--ink); text-decoration: none; }
+.morerow .mic { flex: none; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); }
+.morerow .mic .g, .morerow .mic svg { width: 18px; height: 18px; }
+.morerow .nm { flex: 1; min-width: 0; }
+.morerow .hint { max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.morerow > .i { width: 16px; height: 16px; color: var(--faint); }
+.morelist > li + li::before { left: 58px; }
