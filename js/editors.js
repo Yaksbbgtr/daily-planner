@@ -139,13 +139,14 @@ function build(text, picked, date, at = null) {
   if (kind === 'event') return { kind, rec: { id, k: 'event', made, title: p.title, date: p.date || date || D.iso(), time: p.time, end: p.end || p.defaultEnd || null, rule: p.rule, color: COLORS[0], loc: '', notes: '' } };
   // New tasks go to Apple Reminders when that is switched on (the default list), else stay here.
   const s = store.settings(), rem = s.remOn && s.remDefault ? { src: 'rem', list: s.remDefault, listName: (sync.appleInfo()?.lists || []).find((l) => l.id === s.remDefault)?.title || null } : {};
-  return { kind, rec: { id, k: 'task', made, title: p.title, ...(p.due ? { due: p.due, dueTime: p.dueTime || null } : {}), date: p.due ? null : p.date || date, time: p.due ? null : p.time, dur: p.dur, rule: rem.src ? null : p.rule, star: p.star, tags: p.tags, notes: '', done: null, ...rem } };
+  return { kind, rec: { id, k: 'task', made, title: p.title, ...(p.due ? { due: p.due, dueTime: p.dueTime || null } : {}), kind: p.due ? 'due' : p.date || date ? 'day' : 'any', pin: !p.due && !!(p.date || date), date: p.due ? null : p.date || date, time: p.due ? null : p.time, dur: p.dur, rule: rem.src ? null : p.rule, star: p.star, tags: p.tags, notes: '', done: null, ...rem } };
 }
 function fromClaude(x, date) {
   const id = store.uid(), made = Date.now();
   if (x.rule) x = { ...x, date: ai.firstDay(x.date || date || D.iso(), x.rule) };
   if (x.kind === 'event') return { id, k: 'event', made, title: x.title, date: x.date || date || D.iso(), time: x.time, end: x.time ? x.end || D.addMinutes(x.time, 60) : null, rule: x.rule || null, color: COLORS[0], loc: '', notes: x.notes };
-  return { id, k: 'task', made, title: x.title, date: x.date || (x.time ? date || D.iso() : null), time: x.time, rule: x.rule || null, star: x.star, tags: x.tags, notes: x.notes, done: null };
+  const day = x.date || (x.time ? date || D.iso() : null);
+  return { id, k: 'task', made, title: x.title, kind: day ? 'day' : 'any', pin: !!day, due: null, date: day, time: x.time, rule: x.rule || null, star: x.star, tags: x.tags, notes: x.notes, done: null };
 }
 function summary({ kind, rec }) {
   if (!rec.title) return 'Dates, times, “by Friday”, “takes an hour”, #tags, “Tuesdays and Thursdays”, “every Monday” and ! are understood.';
@@ -243,16 +244,54 @@ function remListRead(f, t) {
   if (!v) return t.ext ? {} : { src: null, list: null };
   return { src: 'rem', list: v, listName: l?.title || null };
 }
+// When a task can be done: Anytime, On a day (only that day), or By a deadline (any day up to it).
+function whenField(t) {
+  const k = M.kindOf(t), day = M.onDay(t) || (k === 'day' ? t.date : '') || '';
+  const plan = k === 'due' && t.date && (t.pin || t.time) ? t.date : '';
+  const opts = [['any', 'Anytime'], ['day', 'On a day'], ['due', 'By a deadline']];
+  return `<fieldset class="whenf" data-kind="${k}"><legend>When</legend>
+    <div class="seg wide three" role="radiogroup" aria-label="When">${opts.map(([v, n]) => `<label><input type="radio" name="kind" value="${v}" ${k === v ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div>
+    <p class="hint" data-for="any">A to-do with no date. It waits in Tasks under Anytime.</p>
+    <div data-for="day"><p class="hint">It shows up only on this day. A time is optional.</p><div class="row2"><label>Day <input type="date" name="date" value="${esc(day)}"></label><label>Time <input type="time" name="time" value="${esc(k === 'day' ? t.time || '' : '')}"></label></div></div>
+    <div data-for="due"><p class="hint">Do it any day up to the due date. You can also plan a day to work on it.</p><label>Due <input type="date" name="due" value="${esc(k === 'due' ? M.dueOf(t) || '' : '')}"></label>
+      <div class="row2"><label>Work on it <input type="date" name="wdate" value="${esc(plan)}"></label><label>Time <input type="time" name="wtime" value="${esc(plan ? t.time || '' : '')}"></label></div></div>
+  </fieldset>`;
+}
+function wireWhen(f) {
+  const box = f.querySelector('.whenf');
+  if (!box) return;
+  box.addEventListener('change', (e) => {
+    if (e.target.name !== 'kind') return;
+    const k = box.dataset.kind = e.target.value;
+    // carry the date over when switching between On a day and By a deadline
+    if (k === 'day' && !f.date.value) f.date.value = f.due.value || D.iso();
+    if (k === 'due' && !f.due.value) f.due.value = f.date.value || '';
+  });
+}
+// The when fields as task fields, or an error to show.
+function readWhen(f, t) {
+  const k = f.querySelector('[name=kind]:checked')?.value || 'any';
+  const rem = t.src === 'rem';
+  if (k === 'day') {
+    const date = f.date.value || D.iso();
+    return { kind: 'day', date, time: f.time.value || null, pin: true, due: rem ? date : null };
+  }
+  if (k === 'due') {
+    if (!f.due.value) return { err: 'Pick the due date, or choose Anytime.' };
+    const date = f.wdate.value || (f.wtime.value ? D.iso() : null);
+    return { kind: 'due', due: f.due.value, date, time: date ? f.wtime.value || null : null, pin: !!date };
+  }
+  return { kind: 'any', date: null, time: null, pin: false, due: null };
+}
 export function editTask(t, { isNew } = {}) {
   const LEN = [['', 'No length'], [15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 hour'], [90, '1½ hours'], [120, '2 hours'], [180, '3 hours']];
   let subs = (t.checklist || []).map((x) => ({ ...x }));
   const subRows = () => subs.map((x, i) => `<div class="subrow"><input type="checkbox" data-sub="${i}" ${x.on ? 'checked' : ''} aria-label="Done"><input type="text" data-subt="${i}" value="${esc(x.t)}" aria-label="Subtask ${i + 1}"><button type="button" class="icon faint" data-subdel="${i}" aria-label="Remove subtask">${icon('close')}</button></div>`).join('');
   sheet(isNew ? 'New task' : 'Task', `<label>Task <input name="title" ${isNew ? 'autofocus' : ''} value="${esc(t.title)}"></label>
+    ${whenField(t)}
     ${iconField(t, 'task')}
     ${t.conflict?.length ? `<div class="conflict" role="note"><b>Synced with Apple Reminders</b>${t.conflict.map((c) => `<p>${esc(c)}</p>`).join('')}<p class="hint">Saving clears this note.</p></div>` : ''}
     ${t.revived ? `<p class="hint">${esc(t.revived)}</p>` : ''}
-    <label>Due <span class="hint">the deadline</span><input type="date" name="due" value="${esc(M.dueOf(t) || '')}"></label>
-    <div class="row2"><label>Work on <input type="date" name="date" value="${esc(t.date || '')}"></label><label>Time <input type="time" name="time" value="${esc(t.time || '')}"></label></div>
     ${remListField(t, isNew)}
     <div class="row2"><label>How long <select name="dur">${LEN.map(([v, n]) => `<option value="${v}" ${String(t.dur || '') === String(v) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>${remField(t, 'task')}</div>
     ${t.src === 'rem' ? (t.rtext ? `<p class="hint">${icon('repeat')} Repeats in Apple Reminders: ${esc(t.rtext)}</p>` : '') : repeatFields(t.rule)}
@@ -271,6 +310,7 @@ export function editTask(t, { isNew } = {}) {
     setup: (f) => {
       if (f.f) wireRepeat(f);
       wireIcon(f, 'task');
+      wireWhen(f);
       const box = f.querySelector('[data-subs]'), add = f.querySelector('[data-newsub]');
       const redraw = () => { box.innerHTML = subRows(); };
       box.addEventListener('input', (e) => { const i = e.target.dataset.subt; if (i !== undefined) subs[i].t = e.target.value; });
@@ -319,11 +359,15 @@ export function editTask(t, { isNew } = {}) {
       save: (f) => {
         const title = f.title.value.trim();
         if (!title) return fail(f, 'Give the task a name.');
-        const date = f.date.value || (f.f?.value || f.time.value ? D.iso() : null);
+        let w = readWhen(f, t);
+        if (w.err) return fail(f, w.err);
+        // a repeat needs a day to start from
+        if (w.kind === 'any' && f.f?.value) w = { ...w, kind: 'day', date: D.iso(), pin: true, due: t.src === 'rem' ? D.iso() : null };
+        const date = w.date;
         const rem = remListRead(f, t);
         const tags = [...new Set(f.tags.value.toLowerCase().match(/[\p{L}\p{N}_-]+/gu) || [])];
         const checklist = subs.map((x) => ({ ...x, t: x.t.trim() })).filter((x) => x.t);
-        store.change(() => store.put({ ...t, ...rem, conflict: null, revived: null, title, due: f.due.value || null, date, pin: date ? (date !== (t.date || null) || !!t.pin) : false, time: f.time.value || null, dur: +f.dur.value || null, rule: f.f ? readRepeat(f, t.rule, date) : t.rule || null, star: f.star.checked, split: f.split.checked, tags, notes: f.notes.value.trim(), emoji: f.emoji.value || null, color: f.color.value, checklist, proj: f.proj.value || null, rem: readRem(f), ...(f.prog ? { prog: +f.prog.value || 0, spent: f.__spent() } : {}) }));
+        store.change(() => store.put({ ...t, ...rem, conflict: null, revived: null, title, ...w, dur: +f.dur.value || null, rule: f.f ? readRepeat(f, t.rule, date || w.due) : t.rule || null, star: f.star.checked, split: f.split.checked, tags, notes: f.notes.value.trim(), emoji: f.emoji.value || null, color: f.color.value, checklist, proj: f.proj.value || null, rem: readRem(f), ...(f.prog ? { prog: +f.prog.value || 0, spent: f.__spent() } : {}) }));
       },
       del: () => toast('Task deleted', store.change(() => store.remove(t.id))),
     },

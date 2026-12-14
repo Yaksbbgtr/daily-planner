@@ -7,7 +7,27 @@ import * as D from './dates.js';
 import { nextAfter } from './recur.js';
 
 export const dueOf = (t) => (t ? (Object.hasOwn(t, 'due') ? t.due || null : t.date || null) : null);
-export const fixDue = (t) => ({ ...t, due: dueOf(t) });
+
+// The three kinds of task (kind):
+//   'day'  On a day: it is for that one date. It shows up only on that day, and if it is missed it is "left from
+//          before" until you move it. Apple Reminders with a date are this kind: Apple's date is the day.
+//   'due'  By a deadline: it can be done any day up to its due date, so it is open now. A day you plan to work on
+//          it (date, with pin or a time) is only a plan; past the due date it is overdue.
+//   'any'  Anytime: a to-do with no date at all.
+// Older tasks have no kind: one with a due date of its own is 'due', one with only a date is 'day'.
+export const KINDS = ['any', 'day', 'due'];
+export function kindOf(t) {
+  if (!t) return 'any';
+  if (KINDS.includes(t.kind)) return t.kind;
+  if (t.src === 'rem') return t.due || t.date ? 'day' : 'any';
+  if (Object.hasOwn(t, 'due') && t.due) return 'due';
+  return t.date ? 'day' : 'any';
+}
+// The date an On-a-day task is for (Apple Reminders: Apple's date, which a planned work day never overrides).
+export const onDay = (t) => (kindOf(t) !== 'day' ? null : t.src === 'rem' ? t.due || t.date || null : t.date || t.due || null);
+// A planned work session (a day you picked, or a booked time) for a By-a-deadline task.
+const planned = (t) => (t.date && (t.time || t.pin) ? t.date : null);
+export const fixDue = (t) => ({ ...t, kind: kindOf(t), due: kindOf(t) === 'due' || t.src === 'rem' ? dueOf(t) : null });
 
 // Where a task came from: '' (made here), 'rem' (Apple Reminders), 'mail' (Gmail).
 export const srcOf = (t) => (t.src === 'rem' ? 'rem' : t.mail ? 'mail' : '');
@@ -29,36 +49,52 @@ export function leftOf(t, learned = null) {
   return { ...e, min: Math.max(5, Math.round(e.min * (1 - done / 100))) };
 }
 
-// Moving the planned work time keeps the deadline.
-export const moveTo = (t, date, time = null) => ({ ...fixDue(t), date: date || null, time: date ? time || null : null, pin: !!date });
-// "Later": no planned work day, but still the same deadline.
-export const unschedule = (t) => ({ ...fixDue(t), date: null, time: null, pin: false });
+// Moving: an On-a-day task (or an Anytime one) becomes a task for the new day; a By-a-deadline task gets a planned
+// work day and keeps its deadline.
+export function moveTo(t, date, time = null) {
+  if (!date) return unschedule(t);
+  const k = kindOf(t);
+  if (k === 'due') return { ...fixDue(t), date, time: time || null, pin: true };
+  return { ...fixDue(t), kind: 'day', date, time: time || null, pin: true, due: t.src === 'rem' ? date : null };
+}
+// "Later": an On-a-day task goes back to Anytime; a By-a-deadline task loses its work day but keeps the deadline.
+export function unschedule(t) {
+  const k = kindOf(t);
+  if (k === 'due') return { ...fixDue(t), date: null, time: null, pin: false };
+  return { ...fixDue(t), kind: 'any', date: null, time: null, pin: false, due: null };
+}
 
-// A task with a date belongs to that date: it does not show up on Today (Top 3, Now, Replan, Plan your day) or
-// under Today in Tasks before then. A task's date is its due date when it has one; a work day only counts when you
-// chose it (moved the task there, pin) or booked a time for it, or when there is no due date. Adding a task from a
-// day's screen used to set that day quietly, so an unchosen work day never hides the due date.
-export const dayOf = (t) => (!t ? null : t.date && (t.time || t.pin) ? t.date : dueOf(t) || t.date || null);
-export const notYet = (t, today = D.iso()) => !!dayOf(t) && dayOf(t) > today;
-
-export const isLate = (t, today = D.iso()) => !t.done && !!dueOf(t) && dueOf(t) < today;
-// Its day (dayOf) has passed but its deadline has not. A task whose due date is still ahead, with no work day you
-// chose, goes by that due date instead.
-export const isLeftover = (t, today = D.iso()) => !t.done && !!t.date && t.date < today && dayOf(t) === t.date && !isLate(t, today);
+// The day a task sits on in the calendar and the day's timeline: an On-a-day task's date; a By-a-deadline task's
+// planned work session, or else its due date; nothing for Anytime.
+export const dayOf = (t) => (!t ? null : kindOf(t) === 'day' ? onDay(t) : kindOf(t) === 'due' ? planned(t) || dueOf(t) : t.date && t.time ? t.date : null);
+// Not open yet: an On-a-day task before its day, or a By-a-deadline task you chose to start on a later day.
+export function notYet(t, today = D.iso()) {
+  const k = kindOf(t);
+  if (k === 'day') return !!onDay(t) && onDay(t) > today;
+  if (k === 'due') return !!planned(t) && planned(t) > today;
+  return false;
+}
+export const isLate = (t, today = D.iso()) => !t.done && kindOf(t) === 'due' && !!dueOf(t) && dueOf(t) < today;
+// An On-a-day task whose day has gone by.
+export const isLeftover = (t, today = D.iso()) => !t.done && kindOf(t) === 'day' && !!onDay(t) && onDay(t) < today;
+// On today's list: On-a-day tasks for today, and By-a-deadline tasks due today or planned for today.
+export const isToday = (t, today = D.iso()) => (kindOf(t) === 'day' ? onDay(t) === today : kindOf(t) === 'due' && (dueOf(t) === today || planned(t) === today));
 
 // The records to write when a task is finished. A repeating task made here rolls forward to its next day (a copy is
 // kept as done); an Apple Reminders task is only marked done, since Apple moves its repeats itself.
 export function completeRecs(t, { now = Date.now(), today = D.iso(), uid }) {
   if (!t || t.done) return { recs: [], next: null };
   if (t.src !== 'rem' && t.rule) {
-    const from = t.date || dueOf(t) || today;
+    const from = (kindOf(t) === 'day' ? onDay(t) : t.date || dueOf(t)) || today;
     const next = nextAfter(from, t.rule, from > today ? from : today);
     if (next) {
       const shift = (d) => (d ? D.addDays(next, D.diffDays(from, d)) : d);
       const done = { ...fixDue(t), id: uid(), rule: null, done: now };
       // The deadline moves with the repeat by the same number of days it was from the work day.
-      const again = { ...fixDue(t), date: t.date ? next : null, due: dueOf(t) ? shift(dueOf(t)) : null, prog: 0, spent: 0, done: null, checklist: (t.checklist || []).map((x) => ({ ...x, on: false })) };
-      if (!t.date) again.due = next;
+      const k = kindOf(t);
+      const again = { ...fixDue(t), date: t.date ? next : null, due: k === 'due' && dueOf(t) ? shift(dueOf(t)) : null, prog: 0, spent: 0, done: null, checklist: (t.checklist || []).map((x) => ({ ...x, on: false })) };
+      if (k === 'due' && !t.date) again.due = next;
+      if (k !== 'due') { again.kind = 'day'; again.date = next; }
       return { recs: [done, again], next };
     }
   }
@@ -69,28 +105,31 @@ export const reopen = (t) => ({ ...t, done: null });
 // What a task row says about when: the deadline (and whether it has passed) and the planned day. Tasks from
 // before deadlines existed just show their date, as they always did.
 export function whenText(t, today = D.iso(), { showDate = true } = {}) {
-  const due = dueOf(t), bits = [];
-  if (!Object.hasOwn(t, 'due')) {
-    if (showDate && t.date) bits.push({ text: D.friendly(t.date, today), late: isLate(t, today) });
-    return bits;
+  const k = kindOf(t), bits = [];
+  if (k === 'day') {
+    const d = onDay(t);
+    if (showDate && d) bits.push({ text: D.friendly(d, today), late: false });
+  } else if (k === 'due') {
+    const due = dueOf(t), p = planned(t);
+    if (due) bits.push({ text: due === today ? 'Due today' : `Due ${D.friendly(due, today)}`, late: isLate(t, today), due: true });
+    if (showDate && p && p !== due) bits.push({ text: p === today ? 'Working on it today' : `Work on ${D.friendly(p, today)}`, late: false });
   }
-  if (due) bits.push({ text: due === today ? 'Due today' : `Due ${D.friendly(due, today)}`, late: isLate(t, today), due: true });
-  if (showDate && t.date && t.date !== due) bits.push({ text: t.date === today ? 'Working on it today' : `Work on ${D.friendly(t.date, today)}`, late: false });
   return bits;
 }
 
 // How much a task matters today, for Top 3 (deterministic: deadline, then the day you picked, then priority).
 // 0 means it has no claim on today. Tasks with a set time today are on the timeline instead.
 export function urgency(t, today = D.iso()) {
-  if (t.done || (t.date && t.date > today) || notYet(t, today)) return 0;
+  if (t.done || notYet(t, today)) return 0;
+  const k = kindOf(t);
   let s = 0;
-  const due = dueOf(t);
-  if (due) {
-    const d = D.diffDays(today, due);
+  if (k === 'due') {
+    const d = D.diffDays(today, dueOf(t));
     s += d < 0 ? 100 + Math.min(-d, 10) : d === 0 ? 80 : d === 1 ? 50 : d <= 3 ? 30 : d <= 7 ? 10 : 0;
+    if (planned(t) === today) s += 40;
+  } else if (k === 'day') {
+    s += onDay(t) === today ? 40 : 20;
   }
-  if (t.date === today) s += 40;
-  else if (t.date && t.date < today) s += 20;
   s += prioOf(t) * 12;
   if (s && (t.prog || 0) > 0) s += 5;
   return s;

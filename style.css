@@ -1043,3 +1043,8 @@ main { padding-top: calc(env(safe-area-inset-top) + 64px); padding-bottom: calc(
 .seg button, .planswitch a, .seg.wide span { transition: background .2s, box-shadow .2s; }
 /* today, when it is also the picked day: its number on the filled circle */
 .cell.now.sel .top b { color: var(--on-accent); }
+
+/* Task editor: When (Anytime / On a day / By a deadline) shows only the fields for the kind picked */
+.whenf [data-for] { display: none; margin-top: 10px; }
+.whenf[data-kind=any] [data-for=any], .whenf[data-kind=day] [data-for=day], .whenf[data-kind=due] [data-for=due] { display: block; }
+.whenf [data-for] > .hint:first-child { margin: 0 0 8px; }

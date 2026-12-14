@@ -6,32 +6,48 @@ import * as M from '../js/model.js';
 const uid = (() => { let n = 0; return () => 'id' + ++n; })();
 const T = '2026-12-10';
 
-test('old tasks: their date is the deadline until they are moved; moving never changes the deadline', () => {
-  const old = { id: 'a', k: 'task', title: 'Essay', date: '2026-12-12', time: '09:00' };
-  assert.equal(M.dueOf(old), '2026-12-12');
-  const moved = M.moveTo(old, '2026-12-11', '19:00');
+test('three kinds: On a day, By a deadline, Anytime (older tasks: a due date of their own makes them By a deadline)', () => {
+  assert.equal(M.kindOf({ date: '2026-12-12', time: '09:00' }), 'day');
+  assert.equal(M.kindOf({ date: '2026-12-12', due: null }), 'day');
+  assert.equal(M.kindOf({ date: '2026-12-08', due: '2026-12-15' }), 'due');
+  assert.equal(M.kindOf({ due: '2026-12-15' }), 'due');
+  assert.equal(M.kindOf({ title: 'x' }), 'any');
+  assert.equal(M.kindOf({ src: 'rem', due: '2027-01-01', date: '2026-12-11', pin: true }), 'day', 'an Apple reminder date is its day');
+  assert.equal(M.kindOf({ kind: 'any', due: '2026-12-15' }), 'any', 'a kind you chose wins');
+});
+
+test('moving: a By-a-deadline task keeps its deadline; an On-a-day task becomes a task for the new day', () => {
+  const essay = { id: 'a', k: 'task', title: 'Essay', due: '2026-12-12', date: null };
+  const moved = M.moveTo(essay, '2026-12-11', '19:00');
   assert.equal(moved.due, '2026-12-12', 'deadline kept');
   assert.equal(moved.date, '2026-12-11');
   assert.equal(M.dueOf(M.moveTo(moved, '2026-12-20')), '2026-12-12', 'moved again: still the same deadline');
-  assert.equal(M.dueOf({ date: '2026-12-01', due: null }), null, 'explicit no deadline stays none');
+  const call = M.moveTo({ id: 'b', k: 'task', date: '2026-12-08' }, '2026-12-11');
+  assert.equal(M.kindOf(call), 'day'); assert.equal(M.dayOf(call), '2026-12-11'); assert.equal(call.due, null);
+  const rem = M.moveTo({ id: 'r', src: 'rem', due: '2026-12-08', date: null }, '2026-12-11');
+  assert.equal(M.dayOf(rem), '2026-12-11', 'an Apple reminder moves its Apple date with it');
+  assert.equal(M.kindOf(M.moveTo({ id: 'c', title: 'x' }, T)), 'day', 'an Anytime task put on a day is for that day');
 });
 
-test('“Later” keeps the deadline (bug: it used to wipe the only date)', () => {
-  const t = M.unschedule({ id: 'a', k: 'task', date: '2026-12-08' });
+test('“Later”: a deadline stays; an On-a-day task goes back to Anytime', () => {
+  const t = M.unschedule({ id: 'a', k: 'task', date: '2026-12-08', due: '2026-12-08' });
   assert.equal(t.date, null);
   assert.equal(t.due, '2026-12-08');
-  assert.ok(M.isLate(t, T), 'still overdue, not lost in the inbox');
+  assert.ok(M.isLate(t, T), 'still overdue, not lost');
+  const d = M.unschedule({ id: 'b', k: 'task', date: '2026-12-08' });
+  assert.equal(M.kindOf(d), 'any'); assert.equal(M.isLeftover(d, T), false);
 });
 
-test('overdue is about the deadline; a past planned day with a later deadline waits for that deadline', () => {
+test('a By-a-deadline task is open every day up to its deadline; a missed planned day does not make it left over', () => {
   const t = { k: 'task', date: '2026-12-08', due: '2026-12-15' };
   assert.equal(M.isLate(t, T), false);
   assert.equal(M.isLeftover(t, T), false);
-  assert.equal(M.dayOf(t), '2026-12-15');
-  const moved = M.moveTo(t, '2026-12-08');
-  assert.equal(M.dayOf(moved), '2026-12-08', 'a work day you chose counts');
-  assert.equal(M.isLeftover(moved, T), true);
-  assert.equal(M.isLate({ k: 'task', date: '2026-12-08' }, T), true);
+  assert.equal(M.notYet(t, T), false);
+  assert.equal(M.notYet({ k: 'task', due: '2026-12-30' }, T), false, 'open now, long before the deadline');
+  assert.equal(M.notYet({ k: 'task', due: '2026-12-30', date: '2026-12-12', pin: true }, T), true, 'unless you chose a later day to start');
+  assert.equal(M.isLate({ k: 'task', due: '2026-12-08' }, T), true);
+  assert.equal(M.isLeftover({ k: 'task', date: '2026-12-08' }, T), true, 'a missed On-a-day task is left over');
+  assert.equal(M.isLate({ k: 'task', date: '2026-12-08' }, T), false);
 });
 
 test('completing a repeating task rolls it forward, from any path (bug: Claude and rituals ended the repeat)', () => {
@@ -65,14 +81,15 @@ test('estimates say when they are guesses (bug: unknown lengths were silently 30
 
 test('what a task row says about when', () => {
   assert.deepEqual(M.whenText({ date: '2026-12-11' }, T).map((b) => b.text), ['Tomorrow']);
-  assert.deepEqual(M.whenText({ date: T, due: '2026-12-12' }, T).map((b) => b.text), ['Due Saturday', 'Working on it today']);
+  assert.deepEqual(M.whenText({ date: T, pin: true, due: '2026-12-12' }, T).map((b) => b.text), ['Due Saturday', 'Working on it today']);
+  assert.deepEqual(M.whenText({ title: 'x' }, T), []);
 });
 
 test('Top 3: overdue first, then due today, then what you planned for today, then priority', () => {
   const ts = [
     { id: 'plain', k: 'task', made: 1 },
     { id: 'today', k: 'task', made: 2, date: T, due: null },
-    { id: 'late', k: 'task', made: 3, date: '2026-12-01' },
+    { id: 'late', k: 'task', made: 3, due: '2026-12-01' },
     { id: 'dueToday', k: 'task', made: 4, due: T, date: null },
     { id: 'star', k: 'task', made: 5, star: true },
     { id: 'timed', k: 'task', made: 6, date: T, time: '10:00', due: T },
@@ -132,17 +149,19 @@ test('a task or Apple reminder with a date only shows up on that date', () => {
   const today = '2026-12-13';
   const soon = { id: 'r1', src: 'rem', due: '2026-12-14', date: null, title: 'Call' };
   const now = { id: 'r2', src: 'rem', due: today, date: null, title: 'Pay' };
-  const mine = { id: 't1', due: '2026-12-14', date: null, title: 'Report' };
+  const mine = { id: 't1', date: '2026-12-14', due: null, title: 'Report' };
   assert.equal(M.urgency(soon, today), 0);
   assert.ok(M.urgency(now, today) > 0);
   assert.equal(M.urgency(mine, today), 0);
-  assert.ok(M.urgency({ ...mine, due: today }, today) > 0);
+  assert.ok(M.urgency({ ...mine, date: today }, today) > 0);
   assert.deepEqual(M.topTasks([soon, now, mine], today).map((t) => t.id), ['r2']);
   assert.equal(M.dayOf(soon), '2026-12-14');
   assert.equal(M.dayOf(mine), '2026-12-14');
   assert.equal(M.dayOf({ id: 'x', title: 'No date' }), null);
-  assert.equal(M.dayOf({ ...soon, date: '2026-12-13' }), '2026-12-14'); // the due date wins over an untimed work day
-  assert.equal(M.dayOf({ ...soon, date: '2026-12-13', time: '10:00' }), '2026-12-13'); // a booked session counts
-  assert.equal(M.isLeftover({ id: 'c', due: '2027-01-01', date: '2026-12-11' }, today), false);
+  // Make coffee: an Apple reminder for Jan 1 that the planner once gave a work day: still only on Jan 1
+  const coffee = { id: 'c', src: 'rem', due: '2027-01-01', date: '2026-12-11', pin: true };
+  assert.equal(M.dayOf(coffee), '2027-01-01');
+  assert.equal(M.isLeftover(coffee, today), false); assert.equal(M.urgency(coffee, today), 0); assert.equal(M.isToday(coffee, today), false);
   assert.equal(M.isLeftover({ id: 'd', due: null, date: '2026-12-11' }, today), true);
+
 });

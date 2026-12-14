@@ -75,7 +75,7 @@ export function open() {
           r.rest.forEach((x) => store.get(x.id) && store.remove(x.id));
           if (v === 'drop') { store.remove(t.id); dropped++; continue; }
           const useDl = r.dl && li.querySelector('[data-dl]')?.checked;
-          let nt = { ...t, reviewed: true, ...(useDl ? { due: r.dl.due, ...(r.dl.dueTime ? { dueTime: r.dl.dueTime } : {}) } : {}) };
+          let nt = { ...t, reviewed: true, ...(useDl ? { kind: 'due', due: r.dl.due, ...(r.dl.dueTime ? { dueTime: r.dl.dueTime } : {}) } : {}) };
           if (v === 'today') nt = M.moveTo(nt, D.iso());
           store.put(nt); kept++;
         }

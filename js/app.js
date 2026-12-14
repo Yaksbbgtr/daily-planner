@@ -665,7 +665,7 @@ const SUBMIT = {
     if (!p.title) return;
     const tags = !f.dataset.proj && tasks.st.tag && !p.tags.includes(tasks.st.tag) ? [...p.tags, tasks.st.tag] : p.tags;
     f.t.value = '';
-    store.change(() => store.put({ id: store.uid(), k: 'task', made: Date.now(), title: p.title, date: p.date, time: p.time, rule: p.rule, star: p.star, tags, notes: '', done: null, proj: f.dataset.proj || null }));
+    store.change(() => store.put({ id: store.uid(), k: 'task', made: Date.now(), title: p.title, kind: p.due ? 'due' : p.date ? 'day' : 'any', due: p.due || null, pin: !p.due && !!p.date, date: p.due ? null : p.date, time: p.due ? null : p.time, rule: p.rule, star: p.star, tags, notes: '', done: null, proj: f.dataset.proj || null }));
   },
   addItem: (f) => {
     const title = f.t.value.trim();

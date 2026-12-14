@@ -162,6 +162,14 @@ export function apply(a, fallbackDay = D.iso()) {
     // Moving a task's work time never moves its deadline.
     const r = was0.k === 'task' ? M.fixDue(was0) : { ...was0 };
     for (const k of ['title', 'date', 'time', 'dur', 'notes', 'proj', 'due']) if (a[k] !== null && a[k] !== undefined) r[k] = a[k];
+    // Keep the kind of task (model.js kindOf) in step: a deadline makes it By a deadline; a day for an Anytime
+    // task makes it On a day; an Apple reminder's day is its Apple date.
+    if (r.k === 'task') {
+      if (a.due) r.kind = 'due';
+      else if (a.date && r.kind === 'any') { r.kind = 'day'; r.pin = true; }
+      if (r.kind === 'day' && r.src === 'rem' && a.date) r.due = a.date;
+      if (r.kind === 'due' && a.date) r.pin = true;
+    }
     // Apple Reminders tasks repeat in Apple, so a repeat is only set on the planner's own items.
     if (a.rule && r.src !== 'rem') { r.rule = a.rule; r.date = firstDay(r.date || fallbackDay, a.rule); }
     if (a.star !== null) r.star = a.star;

@@ -23,9 +23,11 @@ function choices(form) {
 export function planDay() {
   const today = D.iso();
   // Left from before: planned for a past day, or past its deadline. Nothing moves unless you say so.
-  const late = store.all('task').filter((t) => !t.done && ((t.date && t.date < today) || (!t.date && M.isLate(t, today))));
-  const inbox = store.all('task').filter((t) => !t.done && !t.date && !M.isLate(t, today) && !M.notYet(t, today)).slice(0, 30);
-  const due = store.all('task').filter((t) => !t.done && t.date === today);
+  const late = store.all('task').filter((t) => M.isLate(t, today) || M.isLeftover(t, today));
+  // Anytime to-dos, and By-a-deadline tasks not planned yet (soonest deadline first)
+  const inbox = store.all('task').filter((t) => !t.done && M.kindOf(t) !== 'day' && !t.date && !M.isLate(t, today) && !M.isToday(t, today) && !M.notYet(t, today))
+    .sort((a, b) => (M.dueOf(a) || '9999').localeCompare(M.dueOf(b) || '9999')).slice(0, 30);
+  const due = store.all('task').filter((t) => !t.done && M.isToday(t, today));
   let read;
   sheet('Plan your day', `<p class="hint">${due.length ? `${due.length} task${due.length > 1 ? 's' : ''} already on today.` : 'Nothing on today yet.'} Choose what else today is for.</p>
     ${late.length ? `<h3>Left from before</h3><ul class="rows card ritual-list">${late.map((t) => row(t, [['keep', 'Leave it'], ['today', 'Today'], ['later', 'Later'], ['done', 'Done']], 'keep')).join('')}</ul>` : ''}

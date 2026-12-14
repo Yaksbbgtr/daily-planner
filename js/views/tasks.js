@@ -44,22 +44,25 @@ export function render(sub, pid) {
   const tasks = st.tag ? everything.filter((t) => t.tags?.includes(st.tag)) : everything;
   const open = tasks.filter((t) => !t.done).sort(taskSort);
   const done = tasks.filter((t) => t.done).sort((a, b) => b.done - a.done);
-  // Grouped by its date: the due date, or a booked work session, or the planned day (model.js dayOf).
+  // Grouped by kind (model.js kindOf): On-a-day tasks under their day; By-a-deadline tasks are open until their
+  // due date, so they have a group of their own; Anytime to-dos last.
   const when = (t) => M.dayOf(t);
   const rest = open.filter((t) => !M.isLate(t, today) && !M.isLeftover(t, today));
+  const isToday = (t) => M.isToday(t, today);
   const mailCount = st.tag && st.tag !== 'email' ? 0 : mail.count();
   const groups = [
     ['Overdue', open.filter((t) => M.isLate(t, today)), 'late'],
     ['Left from before', open.filter((t) => M.isLeftover(t, today))],
-    ['Today', rest.filter((t) => when(t) === today)],
-    ['Upcoming', rest.filter((t) => when(t) > today).sort((a, b) => when(a).localeCompare(when(b)) || taskSort(a, b))],
-    ['Inbox', rest.filter((t) => !when(t) && !t.proj && !mail.waiting(t))],
+    ['Today', rest.filter(isToday)],
+    ['Upcoming', rest.filter((t) => !isToday(t) && M.kindOf(t) === 'day').sort((a, b) => when(a).localeCompare(when(b)) || taskSort(a, b)), '', 'Only on their day'],
+    ['By a deadline', rest.filter((t) => !isToday(t) && M.kindOf(t) === 'due').sort((a, b) => M.dueOf(a).localeCompare(M.dueOf(b)) || taskSort(a, b)), '', 'Any day before it’s due'],
+    ['Anytime', rest.filter((t) => M.kindOf(t) === 'any' && !t.proj && !mail.waiting(t)), '', 'No date'],
   ].filter(([, l]) => l.length);
   return `${head('tasks')}
     <div class="narrow"><form class="inline" data-submit="addTask"><input id="newtask" name="t" autocomplete="off" enterkeyhint="done" placeholder="Call bank tomorrow #home" aria-label="Add a task"><button class="primary">Add</button></form>
     ${mailCount ? `<button class="ritual" data-act="mailReview"><span class="bubble">${glyph('mail')}</span><span><b>${mailCount} from email to review</b><span class="meta">Keep what is a task, with its deadline</span></span></button>` : ''}
     ${tags.length ? `<div class="chips tags"><button class="chip" data-act="tag" data-tag="" aria-pressed="${!st.tag}">All</button>${tags.map((t) => `<button class="chip" data-act="tag" data-tag="${esc(t)}" aria-pressed="${st.tag === t}">#${esc(t)}</button>`).join('')}</div>` : ''}
-    ${groups.length ? groups.map(([n, l, c]) => `<section class="card"><header><h2 class="${c || ''}">${n}</h2><span class="hint">${l.length}</span></header><ul class="rows">${l.map((t) => taskRow(t, { showDate: n !== 'Today' })).join('')}</ul></section>`).join('') : `<p class="empty big">Nothing to do. Add a task above.${store.all('project').length ? ' Undated project tasks are under Projects.' : ''}</p>`}
+    ${groups.length ? groups.map(([n, l, c, sub]) => `<section class="card"><header><h2 class="${c || ''}">${n}</h2><span class="hint">${sub ? `${esc(sub)} · ` : ''}${l.length}</span></header><ul class="rows">${l.map((t) => taskRow(t, { showDate: n !== 'Today' })).join('')}</ul></section>`).join('') : `<p class="empty big">Nothing to do. Add a task above.${store.all('project').length ? ' Undated project tasks are under Projects.' : ''}</p>`}
     ${done.length ? `<section class="card"><details id="alldone"><summary>${done.length} done</summary><ul class="rows">${done.slice(0, 100).map((t) => taskRow(t)).join('')}</ul><button class="plain" data-act="clearDone">Delete all done tasks</button></details></section>` : ''}</div>`;
 }
 

@@ -495,7 +495,7 @@ const srv = http.createServer((q, r) => {
   // plan the day, wrap it up, and the focus timer
   await mac.evaluate(() => { location.hash = '#/today'; });
   // Regression (overhaul phase 1): it is 1:20 PM and the plan button is still there (it used to vanish at 11 AM).
-  await mac.evaluate(() => import('./js/store.js').then((s) => s.change(() => { s.remove('plan:2026-11-27'); s.put({ id: 'late1', k: 'task', made: 1, title: 'Old essay', date: '2026-11-20', done: null }); s.put({ id: 'late2', k: 'task', made: 2, title: 'Draft', date: '2026-11-25', due: '2026-12-04', done: null }); })));
+  await mac.evaluate(() => import('./js/store.js').then((s) => s.change(() => { s.remove('plan:2026-11-27'); s.put({ id: 'late1', k: 'task', made: 1, title: 'Old essay', date: '2026-11-20', due: '2026-11-20', done: null }); s.put({ id: 'late2', k: 'task', made: 2, title: 'Draft', date: '2026-11-25', due: '2026-12-04', done: null }); })));
   await mac.waitForSelector('.ritual[data-act=planDay]');
   // Free time shows up to the end of the working day, as a tappable block, not only 90-minute gaps between items.
   assert.ok(await mac.locator('.timeline .gap button').count() > 0, 'free blocks on the timeline');

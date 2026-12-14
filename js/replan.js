@@ -16,10 +16,11 @@ const span = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} mi
 export function scope(today = D.iso(), now = new Date()) {
   const nowM = now.getHours() * 60 + now.getMinutes(), soon = D.addDays(today, 3);
   return store.all('task').filter((t) => {
-    if (t.done || (t.date && t.date > today) || M.notYet(t, today)) return false;
-    if (t.date === today) return !t.time || S.mins(t.time) < nowM;
-    if (t.date && t.date < today) return true;
-    const due = M.dueOf(t);
+    if (t.done || M.notYet(t, today)) return false;
+    const day = M.dayOf(t);
+    if (day === today && M.kindOf(t) !== 'any') return !t.time || S.mins(t.time) < nowM;
+    if (M.isLeftover(t, today) || M.isLate(t, today)) return true;
+    const due = M.kindOf(t) === 'due' ? M.dueOf(t) : null;
     return !!due && due <= soon;
   });
 }

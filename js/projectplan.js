@@ -39,7 +39,7 @@ export function proposals(pid, cap = 120, today = D.iso()) {
   const p = store.get(pid);
   const last = p?.due && p.due >= today ? p.due : D.addDays(today, 13);
   const days = Math.min(60, D.diffDays(today, last) + 1);
-  const tasks = tasksOf(pid).filter((t) => !t.done && !(t.date && t.date >= today));
+  const tasks = tasksOf(pid).filter((t) => !t.done && !(t.date && t.date >= today) && !(M.kindOf(t) === 'day' && M.onDay(t) >= today));
   const skip = new Set(tasks.map((t) => t.id));
   const free = {};
   for (let i = 0; i < days; i++) { const d = D.addDays(today, i); free[d] = S.capFree(dayTime(d, today, { skip }).free, cap); }
