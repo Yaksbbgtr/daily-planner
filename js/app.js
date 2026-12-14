@@ -94,10 +94,11 @@ function readRoute() {
 }
 // The tab bar is built once, so the highlight can slide from tab to tab instead of jumping.
 // Three tabs: Today, Plan (tasks, calendar, projects) and More (lists, notes, journal, settings).
-const TABS = [['today', '#/today', 'Today'], ['plan', plan.lastPlan(), 'Plan'], ['more', '#/more', 'More']];
+// The bottom bar (liquid glass): the main places, and More, which opens the menu with everything.
+const TABS = [['today', '#/today', 'Today'], ['tasks', '#/tasks', 'Tasks'], ['calendar', '#/calendar', 'Calendar'], ['notes', '#/notes', 'Notes'], ['more', '#/more', 'More']];
 const nav = $('#nav');
 nav.innerHTML = `<span class="pill" aria-hidden="true"></span>` + TABS.map(([v, href, n]) => `<a href="${href}" data-tab="${v}" draggable="false">${icon(v)}<span>${n}</span></a>`).join('');
-const tabOf = (r) => (r[0] === 'today' && r[1] !== 'zmanim' ? 'today' : plan.planOf(r) ? 'plan' : 'more');
+const tabOf = (r) => (r[0] === 'today' && r[1] !== 'zmanim' ? 'today' : ['tasks', 'calendar', 'notes'].includes(r[0]) ? r[0] : 'more');
 const tabNow = () => tabOf(route);
 const pill = $('.pill', nav);
 function placePill(el, animate = true) {
@@ -141,45 +142,71 @@ drawer.addEventListener('click', (e) => { if (e.target.closest('[data-close], a'
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && drawer.classList.contains('open')) { e.preventDefault(); menuOpen(false); menuBtn.focus(); } });
 addEventListener('hashchange', () => menuOpen(false));
 // Swiping from the left edge pulls the menu out with your finger; swiping it back to the left puts it away.
-// Only from the edge, so swiping a task row (finish it, or move it to tomorrow) still works everywhere else.
+// How it copes with iOS:
+//  - the swipe starts on a thin strip along the left edge (#edge) with touch-action: none, so Safari never starts
+//    scrolling the page under the finger (once it has, a page cannot take the touch back, which is what made the old
+//    swipe stutter and sometimes scroll and slide at once);
+//  - pointer capture keeps the moves coming even when the finger leaves the strip;
+//  - on letting go the panel animates on from where the finger left it (it used to snap back to the closed place
+//    first and then slide), and a quick flick counts even if it was short.
+// The rest of the screen is untouched, so swiping a task row (finish it, or move it to tomorrow) still works.
+const edge = document.createElement('div');
+edge.id = 'edge';
+edge.setAttribute('aria-hidden', 'true');
+document.body.append(edge);
 {
   const panel = drawer.querySelector('.panel'), scrim = drawer.querySelector('.scrim');
   let sw = null;
   const width = () => panel.offsetWidth || 300;
   const blocked = () => $('#sheet').open || document.getElementById('focus');
-  addEventListener('touchstart', (e) => {
-    if (e.touches.length !== 1 || blocked()) return;
-    const t = e.touches[0], isOpen = drawer.classList.contains('open');
-    if (!isOpen && t.clientX > 24) return;
-    if (isOpen && !drawer.contains(e.target)) return;
-    sw = { x: t.clientX, y: t.clientY, open: isOpen, dx: 0, going: false };
-  }, { passive: true });
-  addEventListener('touchmove', (e) => {
-    if (!sw) return;
-    const t = e.touches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y;
+  const start = (e, open) => {
+    if (e.pointerType === 'mouse' || blocked() || sw) return;
+    sw = { id: e.pointerId, x: e.clientX, y: e.clientY, open, dx: 0, going: false, el: e.currentTarget, last: [[e.timeStamp, e.clientX]] };
+  };
+  const show = (x) => {
+    const w = width();
+    panel.style.transform = `translateX(${x}px)`;
+    scrim.style.opacity = String(Math.max(0, 1 + x / w));
+  };
+  edge.addEventListener('pointerdown', (e) => { if (!drawer.classList.contains('open')) start(e, false); });
+  drawer.addEventListener('pointerdown', (e) => { if (drawer.classList.contains('open')) start(e, true); });
+  const move = (e) => {
+    if (!sw || e.pointerId !== sw.id) return;
+    const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
     if (!sw.going) {
-      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; }
-      if (Math.abs(dx) < 10) return;
+      // in the open panel an up-and-down move is a scroll of the list; from the edge strip, any move counts
+      if (sw.open && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) { sw = null; return; }
+      if (Math.abs(dx) < 6) return;
       sw.going = true;
+      try { sw.el.setPointerCapture(e.pointerId); } catch { /* already gone */ }
       drawer.classList.add('dragging');
     }
-    e.preventDefault();
-    const w = width(), x = sw.open ? Math.min(0, dx) : Math.min(0, dx - w);
     sw.dx = dx;
-    panel.style.transform = `translateX(${x}px)`;
-    scrim.style.opacity = String(1 + x / w);
-  }, { passive: false });
-  const end = () => {
-    if (!sw) return;
+    sw.last = [...sw.last.slice(-4), [e.timeStamp, e.clientX]];
+    const w = width();
+    show(sw.open ? Math.min(0, dx) : Math.min(0, Math.max(-w, dx - w)));
+  };
+  edge.addEventListener('pointermove', move);
+  drawer.addEventListener('pointermove', move);
+  const end = (e) => {
+    if (!sw || e.pointerId !== sw.id) return;
     const s2 = sw; sw = null;
     if (!s2.going) return;
-    drawer.classList.remove('dragging');
-    panel.style.transform = ''; scrim.style.opacity = '';
+    // the drag ate this touch: the tap that may follow must not open a link
+    drawer.dataset.justDragged = '1'; setTimeout(() => { delete drawer.dataset.justDragged; }, 350);
     const w = width();
-    menuOpen(s2.open ? s2.dx > -w / 3 : s2.dx > w / 3);
+    const [t0, x0] = s2.last[0], [t1, x1] = s2.last[s2.last.length - 1];
+    const v = t1 > t0 ? (x1 - x0) / (t1 - t0) : 0; // px per ms, + is to the right
+    const open = e.type === 'pointercancel' ? s2.open : Math.abs(v) > 0.35 ? v > 0 : s2.open ? s2.dx > -w / 3 : s2.dx > w / 3;
+    // animate from where the finger left it
+    drawer.classList.remove('dragging');
+    void panel.offsetWidth;
+    show(open ? 0 : -w);
+    menuOpen(open);
+    setTimeout(() => { if (!sw) { panel.style.transform = ''; scrim.style.opacity = ''; } }, 340);
   };
-  addEventListener('touchend', end);
-  addEventListener('touchcancel', end);
+  for (const t of ['pointerup', 'pointercancel']) { edge.addEventListener(t, end); drawer.addEventListener(t, end); }
+  drawer.addEventListener('click', (e) => { if (drawer.dataset.justDragged) { e.preventDefault(); e.stopPropagation(); } }, true);
 }
 function renderMenu() {
   drawer.querySelectorAll('a').forEach((a, i) => { if (MENU[i][3](route)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
@@ -234,12 +261,15 @@ function endDrag(e) {
   setTimeout(() => { delete nav.dataset.justDragged; }, 400);
   const hit = nearestTab(e.clientX);
   placePill(hit);
+  if (hit?.dataset.tab === 'more') { placePill(nav.querySelector('[aria-current]')); menuOpen(true); return; }
   if (hit && hit.dataset.tab !== tabNow()) location.hash = hit.getAttribute('href');
 }
 nav.addEventListener('pointerup', endDrag);
 nav.addEventListener('pointercancel', endDrag);
 // A drag must not also count as a tap on the tab it started on.
 nav.addEventListener('click', (e) => { if (nav.dataset.justDragged) { e.preventDefault(); delete nav.dataset.justDragged; } }, true);
+// More opens the menu instead of a page.
+nav.addEventListener('click', (e) => { const a = e.target.closest('a[data-tab=more]'); if (a && !e.defaultPrevented) { e.preventDefault(); menuOpen(!drawer.classList.contains('open')); } });
 
 // Safari does not keep the page still when the content above what you are looking at changes size, and a redraw
 // replaces everything anyway. So before a redraw note where the item nearest the last tap sits on screen, and after
@@ -369,7 +399,7 @@ function go() {
   const r = readRoute();
   // Plan remembers which of its three screens was open.
   const pk = plan.planOf(r);
-  if (pk) { const h = plan.PLAN.find((x) => x[0] === pk)[1]; store.local.set('planTab', h); nav.querySelector('[data-tab=plan]').setAttribute('href', h); }
+  if (pk) { const h = plan.PLAN.find((x) => x[0] === pk)[1]; store.local.set('planTab', h); nav.querySelector('[data-tab=plan]')?.setAttribute('href', h); }
   const moved = r.join('/') !== route.join('/');
   if (r[0] !== 'notes') notes.st.q = '';
   if (!moved || !route.length) { route = r; render(); return; }

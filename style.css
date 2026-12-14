@@ -996,9 +996,7 @@ input.switch, .check input[type=checkbox] { background: var(--fill); }
 }
 
 /* ---------- Menu (☰) instead of the bottom tab bar (2026-12-13, the user's choice) ---------- */
-#nav { display: none !important; }
-main { padding-top: calc(env(safe-area-inset-top) + 64px); padding-bottom: calc(env(safe-area-inset-bottom) + 40px); }
-#toast { bottom: calc(env(safe-area-inset-bottom) + 20px); }
+main { padding-top: calc(env(safe-area-inset-top) + 64px); padding-bottom: calc(env(safe-area-inset-bottom) + 104px); }
 #menubtn { position: fixed; z-index: 8; top: calc(env(safe-area-inset-top) + 10px); left: max(14px, env(safe-area-inset-left)); width: 44px; height: 44px; border-radius: 50%; display: grid; place-content: center; gap: 4px; background: var(--dock-bg); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); box-shadow: var(--shadow), inset 0 0 0 .5px var(--line); }
 #menubtn span { display: block; width: 18px; height: 2px; border-radius: 1px; background: var(--ink); transition: transform .25s, opacity .2s; }
 .menuopen #menubtn span:nth-child(1) { transform: translateY(6px) rotate(45deg); }
@@ -1048,3 +1046,29 @@ main { padding-top: calc(env(safe-area-inset-top) + 64px); padding-bottom: calc(
 .whenf [data-for] { display: none; margin-top: 10px; }
 .whenf[data-kind=any] [data-for=any], .whenf[data-kind=day] [data-for=day], .whenf[data-kind=due] [data-for=due] { display: block; }
 .whenf [data-for] > .hint:first-child { margin: 0 0 8px; }
+
+/* ---------- Bottom bar as Liquid Glass (iOS 26 style), with More opening the menu (2026-12-13) ---------- */
+#nav {
+  background: color-mix(in srgb, var(--card) 66%, transparent);
+  -webkit-backdrop-filter: blur(26px) saturate(190%) brightness(1.04); backdrop-filter: blur(26px) saturate(190%) brightness(1.04);
+  box-shadow: 0 10px 30px rgb(0 0 0 / .28), 0 1px 3px rgb(0 0 0 / .12),
+    inset 0 1px 0 rgb(255 255 255 / .28), inset 0 -1px 0 rgb(255 255 255 / .06), inset 0 0 0 .5px rgb(255 255 255 / .16);
+}
+[data-theme=daylight] #nav { background: rgb(255 255 255 / .68); box-shadow: 0 10px 30px rgb(0 0 0 / .14), 0 1px 3px rgb(0 0 0 / .08), inset 0 1px 0 rgb(255 255 255 / .9), inset 0 0 0 .5px rgb(0 0 0 / .08); }
+#nav a { color: var(--ink); font-size: 10px; font-weight: 600; }
+#nav a .i { width: 24px; height: 24px; }
+#nav a[aria-current], #nav a.hover { color: var(--accent); }
+/* the thumb: a lighter glass capsule; while dragged it swells into a lens, like Apple's tab bar */
+#nav .pill { background: rgb(255 255 255 / .12); box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), inset 0 0 0 .5px rgb(255 255 255 / .1); transition: transform .45s cubic-bezier(.3, 1.4, .5, 1), width .3s, opacity .2s, scale .25s; }
+[data-theme=daylight] #nav .pill { background: rgb(0 0 0 / .07); box-shadow: inset 0 0 0 .5px rgb(0 0 0 / .05); }
+#nav.dragging .pill { scale: 1.18 1.22; background: rgb(255 255 255 / .08); -webkit-backdrop-filter: brightness(1.08) saturate(1.5); backdrop-filter: brightness(1.08) saturate(1.5); box-shadow: 0 6px 18px rgb(0 0 0 / .25), inset 0 1px 0 rgb(255 255 255 / .45), inset 0 0 0 1px rgb(255 255 255 / .2); }
+#add { background: color-mix(in srgb, var(--accent) 88%, transparent); -webkit-backdrop-filter: blur(14px) saturate(190%); backdrop-filter: blur(14px) saturate(190%); box-shadow: 0 10px 30px rgb(0 0 0 / .28), inset 0 1px 0 rgb(255 255 255 / .35); }
+@media (prefers-reduced-transparency: reduce) { #nav { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+
+/* The edge strip that starts the menu swipe (see app.js): touch only, between the ☰ button and the bottom bar. */
+#edge { display: none; position: fixed; z-index: 6; left: 0; width: 16px; top: calc(env(safe-area-inset-top) + 64px); bottom: calc(env(safe-area-inset-bottom) + 84px); touch-action: none; }
+@media (pointer: coarse) { #edge { display: block; } }
+.menuopen #edge { display: none; }
+#drawer .scrim { touch-action: none; }
+#drawer .panel { touch-action: pan-y; overscroll-behavior: contain; }
+#drawer.dragging .panel, #drawer.dragging .scrim { will-change: transform, opacity; }
