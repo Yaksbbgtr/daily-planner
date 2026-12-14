@@ -22,6 +22,7 @@ import * as replan from './replan.js';
 import * as rituals from './rituals.js';
 import * as focus from './focus.js';
 import * as checklist from './checklist.js';
+import * as regular from './regular.js';
 import * as files from './files.js';
 import * as notify from './notify.js';
 
@@ -579,6 +580,8 @@ const ACT = {
     else { store.change(() => store.put({ id, k: 'tefillin', day: el.dataset.day })); toast('Tefillin: done for today'); }
   },
   sampleRoutine: () => checklist.sample(),
+  editBlock: (el) => regular.edit(el.dataset.id ? store.get(el.dataset.id) : null),
+  sampleDay: () => regular.sample(),
   editCkList: (el) => checklist.editList(el.dataset.id ? store.get(el.dataset.id) : null),
   toggleStep: (el) => E.toggleStep(el.dataset.id, el.dataset.step),
   pinNote: (el) => { flush(); const n = store.get(el.dataset.id); store.change(() => store.put({ ...n, pin: !n.pin })); },

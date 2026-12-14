@@ -6,6 +6,7 @@ import { color, esc, icon } from '../ui.js';
 import * as notify from '../notify.js';
 import * as R from '../reminders.js';
 import { mine as myChecklists } from '../checklist.js';
+import * as regular from '../regular.js';
 import { glyph } from '../emoji.js';
 
 export function ago(t) {
@@ -62,6 +63,7 @@ export function render(sub) {
     <p class="hint">Auto (recommended) matches your phone or Mac, so it changes when they do.</p></fieldset>
     ${colorRow('accent', 'Accent color', ACCENTS, s.accent)}
     ${s.accent ? '<button class="plain" data-act="resetColors">Use the default color</button>' : ''}</div></section>
+  ${regular.card()}
   ${reminders(s, on, false)}
   <section class="card"><header><h2>Jewish calendar</h2></header><div class="pad">
     <label>Location <select data-change="city">${opt('', 'Not set', s.loc ? 'x' : '')}${custom ? opt('keep', esc(s.loc.name), 'keep') : ''}${CITIES.map((c) => opt(c, c, s.loc?.name)).join('')}</select></label>

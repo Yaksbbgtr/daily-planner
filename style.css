@@ -1072,3 +1072,10 @@ main { padding-top: calc(env(safe-area-inset-top) + 64px); padding-bottom: calc(
 #drawer .scrim { touch-action: none; }
 #drawer .panel { touch-action: pan-y; overscroll-behavior: contain; }
 #drawer.dragging .panel, #drawer.dragging .scrim { will-change: transform, opacity; }
+
+/* Regular day (js/regular.js): the usual shape of the day, quieter than appointments and tasks. */
+.timeline .rslot .rblock { min-height: 56px; }
+.timeline .rblock .bubble { width: 44px; height: 44px; margin: 0 8px; font-size: 22px; color: var(--soft); background: var(--card2); box-shadow: 0 0 0 5px var(--card); }
+.timeline .rblock .t { color: var(--soft); font-weight: 600; }
+.rbrow .nm .hint { display: block; font-weight: 400; }
+.rbrow > .hint { white-space: nowrap; }

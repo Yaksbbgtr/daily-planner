@@ -6,6 +6,7 @@ import * as J from './jewish.js';
 import * as M from './model.js';
 import * as S from './schedule.js';
 import { eventsOn, taskSort } from './agenda.js';
+import * as R from './regular.js';
 
 const p2 = (n) => String(n).padStart(2, '0');
 export const hm = (d) => `${p2(d.getHours())}:${p2(d.getMinutes())}`;
@@ -18,6 +19,8 @@ export function dayTime(day, today = D.iso(), { skip = new Set(), now = new Date
   const timed = [
     ...evs.filter((e) => e.time || (e.cont && e.end)).map((e) => ({ kind: 'event', at: e.time || '00:00', end: e.end, e })),
     ...tasks.filter((t) => t.time).map((t) => ({ kind: 'task', at: t.time, end: t.dur ? D.addMinutes(t.time, t.dur) : null, t })),
+    // Your regular day (js/regular.js): wake up, davening, meals, lights out.
+    ...R.on(day).map((b) => ({ kind: 'routine', at: b.at, end: b.end, b })),
   ];
   // Sunrise, sunset and candle lighting sit in the day as markers.
   const z = J.zmanim(day);
@@ -32,6 +35,7 @@ export function dayTime(day, today = D.iso(), { skip = new Set(), now = new Date
   const s = store.settings(), W = S.workOf(s);
   const busy = timed.filter((x) => x.kind !== 'zman' && !(x.kind === 'task' && (x.t.done || skip.has(x.t.id)))).map((x) => (x.kind === 'event'
     ? (x.e.time ? S.stretch(x.e.time, x.e.end, 30) : { s: 0, e: S.mins(x.e.end) })
+    : x.kind === 'routine' ? S.stretch(x.at, x.end, 15)
     : S.stretch(x.at, null, M.leftOf(x.t).min)));
   const candles = J.day(day).items.find((x) => x.kind === 'candles' && x.at);
   const prep = Number.isFinite(s.prepMin) ? s.prepMin : 60;

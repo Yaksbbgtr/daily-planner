@@ -12,6 +12,7 @@ import * as M from '../model.js';
 import * as S from '../schedule.js';
 import * as sync from '../sync.js';
 import { dayTime } from '../daytime.js';
+import * as R from '../regular.js';
 import { ago } from './settings.js';
 import * as mail from '../mailreview.js';
 
@@ -106,6 +107,7 @@ function timeline(day, today, P = dayPlan(day, today), skip = new Set()) {
     const m = mins(it.at);
     if (!nowShown && (m > nowM || (it.kind === 'free' && m >= nowM))) { html += nowLine(); nowShown = true; }
     if (it.kind === 'free') html += `<li class="gap"><button class="plain" data-act="quickAdd" data-kind="task" data-date="${day}" data-time="${it.at}" aria-label="${esc(span(it.b.e - it.b.s))} free from ${esc(D.time(it.at))}. Add something">${esc(span(it.b.e - it.b.s))} free · ${esc(D.time(it.at))}–${esc(D.time(S.hhmm(it.b.e)))}</button></li>`;
+    else if (it.kind === 'routine') { const b = it.b; html += `<li class="slot rslot"><span class="time">${esc(D.time(b.at))}</span><button class="block rblock" data-act="editBlock" data-id="${esc(b.id)}" aria-label="${esc(b.title)}, ${esc(R.range(b))}, regular day. Edit"><span class="bubble" aria-hidden="true">${emojiOf({ ...b, k: 'routine' })}</span><span class="what"><span class="t" dir="auto">${esc(b.title)}</span>${b.end ? `<span class="meta">${esc(R.range(b))}</span>` : ''}</span></button></li>`; }
     else if (it.kind === 'zman') html += `<li class="zman ${it.holy ? 'holy' : ''}"><span class="time">${esc(J.formatTime(it.when))}</span><span class="dot">${glyph(it.emoji)}</span><span class="t">${esc(it.name)}</span></li>`;
     else if (it.kind === 'event') {
       const e = it.e;
@@ -119,7 +121,7 @@ function timeline(day, today, P = dayPlan(day, today), skip = new Set()) {
   const any = anytime.map((x) => (x.k === 'task' ? taskRow(x, { showDate: false }) : eventRows(day).split('</li>').find((r) => r.includes(`data-id="${esc(x.id)}"`)) + '</li>')).join('');
   return `${any ? `<section class="card anytime"><header><h2>${skip.size ? 'Also today' : 'Anytime'}</h2><button class="plain" data-act="quickAdd" data-kind="task" data-date="${day}">Add</button></header><ul class="rows">${any}</ul></section>` : ''}
     <section class="card"><header><h2>Timeline</h2><button class="plain" data-act="quickAdd" data-kind="event" data-date="${day}">Add</button></header>
-    ${timed.some((x) => x.kind !== 'zman') || P.anytime.length ? '' : '<p class="empty">Nothing planned. Tap + to add something.</p>'}<ol class="timeline">${html}</ol></section>`;
+    ${timed.some((x) => x.kind !== 'zman') || P.anytime.length ? '' : '<p class="empty">Nothing planned. Tap + to add something.</p>'}<ol class="timeline">${html}</ol>${R.all().length ? '' : '<div class="pad-s links"><a class="plain" href="#/settings">Set up your regular day</a></div>'}</section>`;
 }
 
 // Now and next: what is happening (an appointment, a timed task, a focus session, or free time) and the next fixed
