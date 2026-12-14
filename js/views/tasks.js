@@ -38,7 +38,10 @@ function filesCard(pid) {
 export function render(sub, pid) {
   if (sub === 'projects') return pid ? projectPage(pid) : projectsPage();
   const today = D.iso();
-  const everything = store.all('task');
+  // A project task with no date of its own takes its project's due date here, so it sorts under By a deadline (or
+  // Today, or Overdue) instead of Anytime. Only for showing: the task itself is not changed.
+  const projDue = (t) => { if (!t.proj || M.kindOf(t) !== 'any') return t; const p = store.get(t.proj); return p?.due && !p.done ? { ...t, due: p.due } : t; };
+  const everything = store.all('task').map(projDue);
   const tags = [...new Set(everything.filter((t) => !t.done).flatMap((t) => t.tags || []))].sort();
   if (st.tag && !tags.includes(st.tag)) st.tag = null;
   const tasks = st.tag ? everything.filter((t) => t.tags?.includes(st.tag)) : everything;
