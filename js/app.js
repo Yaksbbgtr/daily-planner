@@ -140,6 +140,47 @@ menuBtn.addEventListener('click', () => menuOpen(!drawer.classList.contains('ope
 drawer.addEventListener('click', (e) => { if (e.target.closest('[data-close], a')) menuOpen(false); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && drawer.classList.contains('open')) { e.preventDefault(); menuOpen(false); menuBtn.focus(); } });
 addEventListener('hashchange', () => menuOpen(false));
+// Swiping from the left edge pulls the menu out with your finger; swiping it back to the left puts it away.
+// Only from the edge, so swiping a task row (finish it, or move it to tomorrow) still works everywhere else.
+{
+  const panel = drawer.querySelector('.panel'), scrim = drawer.querySelector('.scrim');
+  let sw = null;
+  const width = () => panel.offsetWidth || 300;
+  const blocked = () => $('#sheet').open || document.getElementById('focus');
+  addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1 || blocked()) return;
+    const t = e.touches[0], isOpen = drawer.classList.contains('open');
+    if (!isOpen && t.clientX > 24) return;
+    if (isOpen && !drawer.contains(e.target)) return;
+    sw = { x: t.clientX, y: t.clientY, open: isOpen, dx: 0, going: false };
+  }, { passive: true });
+  addEventListener('touchmove', (e) => {
+    if (!sw) return;
+    const t = e.touches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y;
+    if (!sw.going) {
+      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; }
+      if (Math.abs(dx) < 10) return;
+      sw.going = true;
+      drawer.classList.add('dragging');
+    }
+    e.preventDefault();
+    const w = width(), x = sw.open ? Math.min(0, dx) : Math.min(0, dx - w);
+    sw.dx = dx;
+    panel.style.transform = `translateX(${x}px)`;
+    scrim.style.opacity = String(1 + x / w);
+  }, { passive: false });
+  const end = () => {
+    if (!sw) return;
+    const s2 = sw; sw = null;
+    if (!s2.going) return;
+    drawer.classList.remove('dragging');
+    panel.style.transform = ''; scrim.style.opacity = '';
+    const w = width();
+    menuOpen(s2.open ? s2.dx > -w / 3 : s2.dx > w / 3);
+  };
+  addEventListener('touchend', end);
+  addEventListener('touchcancel', end);
+}
 function renderMenu() {
   drawer.querySelectorAll('a').forEach((a, i) => { if (MENU[i][3](route)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
 }
@@ -695,7 +736,8 @@ main.addEventListener('pointerdown', (e) => {
   swipedRow = null;
   const li = e.target.closest('li.task');
   const id = li?.querySelector('[data-act=toggleTask]')?.dataset.id;
-  if (!id || e.button > 0) return;
+  // A touch at the very left edge opens the menu instead (see the menu above).
+  if (!id || e.button > 0 || (e.pointerType === 'touch' && e.clientX <= 24)) return;
   swipe = { li, id, x: e.clientX, y: e.clientY, dx: 0, on: false, pid: e.pointerId };
 });
 main.addEventListener('pointermove', (e) => {

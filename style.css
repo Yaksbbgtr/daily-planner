@@ -1031,3 +1031,7 @@ main { padding-top: calc(env(safe-area-inset-top) + 64px); padding-bottom: calc(
 .morerow .hint { max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .morerow > .i { width: 16px; height: 16px; color: var(--faint); }
 .morelist > li + li::before { left: 58px; }
+
+/* following the finger while the menu is swiped open or shut */
+#drawer.dragging { visibility: visible; pointer-events: auto; transition: none; }
+#drawer.dragging .panel, #drawer.dragging .scrim { transition: none; }
