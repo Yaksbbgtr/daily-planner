@@ -14,16 +14,23 @@ const KEY = Deno.env.get('ANTHROPIC_API_KEY');
 const claude = KEY ? new Anthropic({ apiKey: KEY }) : null;
 
 // A repeat: every n days/weeks/months/years; for weekly, the weekdays (0 Sunday .. 6 Saturday).
+// Nullable objects and arrays are written as anyOf, since the SDK's strict-schema transform only understands a
+// single type: with type ['object', 'null'] it drops additionalProperties and the API refuses the schema.
 const REPEAT = {
-  type: ['object', 'null'],
-  additionalProperties: false,
-  required: ['f', 'n', 'days'],
+  anyOf: [
+    {
+      type: 'object',
+      additionalProperties: false,
+      required: ['f', 'n', 'days'],
+      properties: {
+        f: { type: 'string', enum: ['daily', 'weekly', 'monthly', 'yearly'] },
+        n: { type: 'integer', description: 'Every n (1 = every)' },
+        days: { anyOf: [{ type: 'array', items: { type: 'integer' } }, { type: 'null' }], description: 'Weekly only: 0 = Sunday ... 6 = Saturday' },
+      },
+    },
+    { type: 'null' },
+  ],
   description: 'How it repeats, e.g. Tuesdays and Thursdays = {f: weekly, n: 1, days: [2, 4]}. Null if it does not repeat.',
-  properties: {
-    f: { type: 'string', enum: ['daily', 'weekly', 'monthly', 'yearly'] },
-    n: { type: 'integer', description: 'Every n (1 = every)' },
-    days: { type: ['array', 'null'], items: { type: 'integer' }, description: 'Weekly only: 0 = Sunday ... 6 = Saturday' },
-  },
 } as const;
 const ITEMS = {
   type: 'object',
@@ -83,7 +90,7 @@ const ASSIST = {
           due: { ...N('string'), description: 'YYYY-MM-DD deadline of a task. Separate from date, which is when to work on it.' },
           star: N('boolean'),
           notes: N('string'),
-          steps: { type: ['array', 'null'], items: { type: 'string' }, description: 'Subtasks for a task' },
+          steps: { anyOf: [{ type: 'array', items: { type: 'string' } }, { type: 'null' }], description: 'Subtasks for a task' },
           proj: { ...N('string'), description: 'Project id' },
           repeat: { ...REPEAT, description: 'Set to make it repeat (e.g. "on Tuesdays and Thursdays"); null to leave the repeat as it is.' },
         },
