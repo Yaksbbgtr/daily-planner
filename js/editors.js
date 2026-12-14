@@ -526,7 +526,7 @@ export function taskRow(t, { showDate = true, subs = false, noProj = false } = {
   for (const b of M.whenText(t, today, { showDate })) if (!t.done || !b.due) meta.push(`<span class="${b.late && !t.done ? 'late' : ''}">${esc(b.text)}</span>`);
   if (t.src === 'rem') meta.push(`<span class="src">${glyph('list-checks', 'g s')}${esc(t.listName || 'Reminders')}</span>`);
   if (t.conflict?.length) meta.push(`<span class="late">Synced with a change: open to see</span>`);
-  if (t.time) meta.push(D.time(t.time) + (t.dur ? ` · ${t.dur} min` : ''));
+  if (t.time) meta.push(`<span class="nw">${D.time(t.time)}${t.dur ? ` · ${t.dur} min` : ''}</span>`);
   const pc = progOf(t);
   if (pc && !t.done) meta.push(`<span class="nw">${pc}% done</span>`);
   if (t.checklist?.length) meta.push(`${glyph('check', 'g s')}${t.checklist.filter((x) => x.on).length}/${t.checklist.length}`);

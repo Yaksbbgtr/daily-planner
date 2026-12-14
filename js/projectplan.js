@@ -57,11 +57,11 @@ export function schedule(pid) {
   const p = store.get(pid);
   if (!p) return;
   let cap = 120;
-  const caps = [[60, '1 h'], [120, '2 h'], [180, '3 h'], [0, 'As much as fits']];
+  const caps = [[60, '1 h'], [120, '2 h'], [180, '3 h'], [0, 'All that fits']];
   review(`Plan “${p.title}”`, proposals(pid, cap),
-    `Spreads the open tasks over the days ${p.due ? `until ${D.friendly(p.due)}` : 'of the next two weeks'}, in order, around your appointments.`,
+    `Spreads the open tasks over the days ${p.due ? `until ${D.friendly(p.due)}` : 'of the next two weeks'}, in order, around your appointments. Choose how much time a day:`,
     'Every task is already planned or done.', {
-      extra: `<div class="seg" role="group" aria-label="Time a day">${caps.map(([v, n]) => `<button type="button" data-cap="${v}" aria-pressed="${v === cap}">${n} a day</button>`).join('')}</div>`,
+      extra: `<div class="seg" role="group" aria-label="Time a day">${caps.map(([v, n]) => `<button type="button" data-cap="${v}" aria-pressed="${v === cap}">${n}</button>`).join('')}</div>`,
       setup: (f, redraw) => f.querySelectorAll('[data-cap]').forEach((b) => { b.onclick = () => { cap = +b.dataset.cap; f.querySelectorAll('[data-cap]').forEach((x) => x.setAttribute('aria-pressed', x === b)); redraw(proposals(pid, cap)); }; }),
     });
 }

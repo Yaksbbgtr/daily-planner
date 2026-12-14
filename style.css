@@ -1123,3 +1123,11 @@ a.ftile { color: var(--ink); text-decoration: none; }
 a.ftile:active { transform: scale(.97); }
 .fhead { font-size: 20px; font-weight: 700; margin: 22px 4px 10px; }
 .fbtns { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; }
+
+/* Project page: the title gets the whole row on a phone instead of a sliver between the buttons; Ask and Edit wrap below. */
+.projbar .crumb { flex: 1 1 300px; }
+.projbar .crumb > div { min-width: 0; flex: 1; }
+.projbar h1 { overflow-wrap: normal; word-break: normal; hyphens: auto; }
+.projbar .tools { margin-left: auto; }
+/* Segment labels stay on one line. */
+.seg button { white-space: nowrap; }
