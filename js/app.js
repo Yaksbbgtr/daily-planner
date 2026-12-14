@@ -30,6 +30,8 @@ import * as notify from './notify.js';
 // (Settings > Colors). A copy on this device avoids a flash of the default.
 const HEX = /^#[0-9a-f]{6}$/i;
 const lum = (h) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+const mixHex = (a, b, t) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
 const darkMQ = matchMedia('(prefers-color-scheme: dark)');
 // Nothing chosen yet means Auto, following the system (dark-mode.md › Best practices). Looks from before count as Light (Daylight) or Dark (Dusk, Gold, Ocean).
 const modeOf = (t) => (!t || t === 'auto' ? 'auto' : t === 'light' || t === 'daylight' ? 'light' : 'dark');
@@ -39,9 +41,17 @@ export function applyTheme(t, own = store.local.get('colors') || {}) {
   const root = document.documentElement, st = root.style;
   root.dataset.theme = dark ? 'dusk' : 'daylight';
   store.local.set('theme', pick);
-  store.local.set('colors', { accent: own.accent || null });
-  st.removeProperty('--accent'); st.removeProperty('--on-accent');
-  if (HEX.test(own.accent || '')) { st.setProperty('--accent', own.accent); st.setProperty('--on-accent', lum(own.accent) > 0.4 ? '#111111' : '#ffffff'); }
+  store.local.set('colors', { accent: own.accent || null, press: own.press || null });
+  for (const p of ['--accent', '--on-accent', '--hl', '--on-hl']) st.removeProperty(p);
+  // Your colors, nudged until they show up in this mode: black text on a black screen, or a white button on a white
+  // card, would vanish (the accent needs 3.5:1 against a card, a highlighted button 1.5:1).
+  const card = dark ? '#1c1c1e' : '#ffffff', toward = dark ? '#ffffff' : '#000000';
+  const fit = (c, min) => { let out = c; for (let i = 1; i <= 20 && contrast(out, card) < min; i++) out = mixHex(c, toward, i * 0.05); return out; };
+  if (HEX.test(own.accent || '')) { const c = fit(own.accent, 3.5); st.setProperty('--accent', c); st.setProperty('--on-accent', lum(c) > 0.4 ? '#111111' : '#ffffff'); }
+  // The button highlight: selected and filled buttons. Unset, it follows the accent.
+  const hl = HEX.test(own.press || '') ? own.press : null;
+  root.classList.toggle('ownhl', !!hl);
+  if (hl) { const c = fit(hl, 1.5); st.setProperty('--hl', c); st.setProperty('--on-hl', lum(c) > 0.4 ? '#111111' : '#ffffff'); }
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(root).getPropertyValue('--bg').trim());
 }
 // Changing the look: the whole screen fades from the old colors to the new ones at once, instead of each
@@ -74,7 +84,7 @@ function planTefillin() {
 }
 let tfTimer = null;
 const planSoon = () => { clearTimeout(tfTimer); tfTimer = setTimeout(planTefillin, 1500); };
-const ownColors = () => ({ accent: store.settings().accent || null });
+const ownColors = () => ({ accent: store.settings().accent || null, press: store.settings().press || null });
 // Gold and Ocean were looks of their own: they become Dark with their color as the accent.
 {
   const s = store.settings(), was = { gold: '#d9b44a', ocean: '#4cc9f0' }[s.theme] || { gold: '#d9b44a', ocean: '#4cc9f0' }[store.local.get('theme')];
@@ -545,7 +555,6 @@ const ACT = {
     focusAfter = '#notetitle';
     location.hash = '#/notes/' + rec.id;
   },
-  noteFolder: (el) => { notes.st.folder = el.dataset.id || null; render(); },
   editFolder: (el) => {
     const fo = el.dataset.id ? store.get(el.dataset.id) : null;
     sheet(fo ? 'Folder' : 'New folder', `<label>Name <input name="title" autofocus value="${esc(fo?.title)}" placeholder="Recipes"></label><p class="err" role="alert" hidden></p>`, {
@@ -555,15 +564,14 @@ const ACT = {
           const title = f.title.value.trim();
           if (!title) { $('.err', f).textContent = 'Give the folder a name.'; $('.err', f).hidden = false; return false; }
           const rec = fo ? { ...fo, title } : { id: store.uid(), k: 'folder', made: Date.now(), title };
-          notes.st.folder = rec.id;
           store.change(() => store.put(rec));
+          if (!fo) location.hash = '#/notes/' + rec.id; // a new folder opens
         },
         // The notes stay; they just leave the folder.
         del: () => {
           const ns = notes.notesIn(fo.id);
-          notes.st.folder = null;
           const undo = store.change(() => { ns.forEach((n) => store.put({ ...n, folder: null })); store.remove(fo.id); });
-          render();
+          if (location.hash !== '#/notes') location.hash = '#/notes'; else render();
           toast(ns.length ? `Folder deleted. Its ${ns.length} notes are still in All.` : 'Folder deleted', undo);
         },
       },
@@ -630,7 +638,7 @@ const ACT = {
     try { for (const k of await caches.keys()) if (k.startsWith('planner-')) await caches.delete(k); } catch { /* none */ }
     location.replace(location.pathname + '?v=' + Date.now() + location.hash);
   },
-  resetColors: () => recolor(() => { store.setSettings({ accent: null }); applyTheme(store.settings().theme, ownColors()); }),
+  resetColors: () => recolor(() => { store.setSettings({ accent: null, press: null }); applyTheme(store.settings().theme, ownColors()); }),
   mailSetup: async (el) => {
     el.disabled = true;
     let key;
@@ -715,6 +723,7 @@ const SUBMIT = {
 const CHANGE = {
   theme: (el) => recolor(() => { applyTheme(el.value, ownColors()); store.setSettings({ theme: el.value }); }),
   accent: (el) => recolor(() => { store.setSettings({ accent: el.value || null }); applyTheme(store.settings().theme, ownColors()); }),
+  press: (el) => recolor(() => { store.setSettings({ press: el.value || null }); applyTheme(store.settings().theme, ownColors()); }),
   remEv: (el) => store.setSettings({ remEv: +el.value }),
   remTask: (el) => store.setSettings({ remTask: +el.value }),
   remDay: (el) => store.setSettings({ remDay: el.value }),
@@ -859,7 +868,7 @@ store.onChange((why) => {
   if (why !== 'remote') sync.soon();
   if (why === 'quiet') return;
   planSoon();
-  if (why === 'remote') { const s = store.settings(), c = store.local.get('colors') || {}; if ((s.theme && modeOf(s.theme) !== store.local.get('theme')) || (s.accent || null) !== (c.accent || null)) recolor(() => applyTheme(s.theme, ownColors())); }
+  if (why === 'remote') { const s = store.settings(), c = store.local.get('colors') || {}; if ((s.theme && modeOf(s.theme) !== store.local.get('theme')) || (s.accent || null) !== (c.accent || null) || (s.press || null) !== (c.press || null)) recolor(() => applyTheme(s.theme, ownColors())); }
   // Never redraw under someone typing because another device changed something.
   if (why === 'remote' && busyTyping()) { stale = true; return; }
   render();

@@ -1104,3 +1104,22 @@ main { padding-top: calc(env(safe-area-inset-top) + 64px); padding-bottom: calc(
 .tb.rb.tiny .bubble { display: none; }
 .one .tb.rb.tiny b { font-size: 11.5px; line-height: 1.1; }
 .seven .tb.rb.tiny b { display: none; }
+
+/* Button highlight (Settings > Colors, js/app.js applyTheme): filled and selected buttons. Unset, it is the accent,
+   and the segmented controls, menu and tab bar keep their quiet iOS gray; set, they all take it. */
+:root { --hl: var(--accent); --on-hl: var(--on-accent); }
+.primary { background: var(--hl); color: var(--on-hl); box-shadow: 0 6px 18px color-mix(in srgb, var(--hl) 35%, transparent); }
+.tags [aria-pressed=true], .days :checked + span, .movebtns button[aria-pressed=true], #focus .lengths [aria-pressed=true], #focuspill, #toast button, #add,
+.parts [aria-pressed=true], .chip[aria-pressed=true], .tg-day.now b, .cell.sel .top b, .thumb.doc .ext, #sheet .chat .me, .morerow .mic { background: var(--hl); color: var(--on-hl); }
+.emojis :checked + span { background: var(--hl); color: var(--on-hl); box-shadow: 0 0 0 3px color-mix(in srgb, var(--hl) 35%, transparent); }
+input.switch:checked, .check input[type=checkbox]:checked { background: var(--hl); }
+html.ownhl .seg [aria-pressed=true], html.ownhl .seg.wide :checked + span, html.ownhl .planswitch a[aria-current=page], html.ownhl #drawer a[aria-current] { background: var(--hl); color: var(--on-hl); }
+html.ownhl #drawer a[aria-current] .g, html.ownhl #drawer a[aria-current] svg { color: var(--on-hl); }
+html.ownhl #nav .pill { background: var(--hl); box-shadow: none; }
+html.ownhl #nav a[aria-current]:not(.hover), html.ownhl #nav a.hover { color: var(--on-hl); }
+html.ownhl #nav.dragging a[aria-current]:not(.hover) { color: var(--soft); }
+/* Note folders open as pages of their own (2026-12-14). */
+a.ftile { color: var(--ink); text-decoration: none; }
+a.ftile:active { transform: scale(.97); }
+.fhead { font-size: 20px; font-weight: 700; margin: 22px 4px 10px; }
+.fbtns { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; }

@@ -62,7 +62,10 @@ export function render(sub) {
     <fieldset class="mode"><legend>Appearance</legend><div class="seg wide three" role="radiogroup" aria-label="Appearance">${[['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']].map(([v, n]) => `<label><input type="radio" name="theme" value="${v}" data-change="theme" ${themePick() === v ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div>
     <p class="hint">Auto (recommended) matches your phone or Mac, so it changes when they do.</p></fieldset>
     ${colorRow('accent', 'Accent color', ACCENTS, s.accent)}
-    ${s.accent ? '<button class="plain" data-act="resetColors">Use the default color</button>' : ''}</div></section>
+    <p class="hint">Icons, links and text buttons.</p>
+    ${colorRow('press', 'Button highlight', ACCENTS, s.press)}
+    <p class="hint">Filled buttons and whatever is selected: the current tab, menu item and choices. Default follows the accent color. Colors too dark or too light for the screen are lightened or darkened so they stay visible.</p>
+    ${s.accent || s.press ? '<button class="plain" data-act="resetColors">Use the default colors</button>' : ''}</div></section>
   ${regular.card()}
   ${reminders(s, on, false)}
   <section class="card"><header><h2>Jewish calendar</h2></header><div class="pad">
