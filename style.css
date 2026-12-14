@@ -1035,3 +1035,11 @@ main { padding-top: calc(env(safe-area-inset-top) + 64px); padding-bottom: calc(
 /* following the finger while the menu is swiped open or shut */
 #drawer.dragging { visibility: visible; pointer-events: auto; transition: none; }
 #drawer.dragging .panel, #drawer.dragging .scrim { transition: none; }
+
+/* Segmented controls as round capsules, like iOS 26: a pill track with a pill thumb (2026-12-13) */
+.seg, .planswitch, .seg.wide { border-radius: 999px; padding: 3px; }
+.seg button, .planswitch a, .seg.wide span { border-radius: 999px; }
+.seg [aria-pressed=true], .planswitch a[aria-current=page], .seg.wide :checked + span { box-shadow: 0 3px 8px rgb(0 0 0 / .16), 0 0 0 .5px rgb(0 0 0 / .06); }
+.seg button, .planswitch a, .seg.wide span { transition: background .2s, box-shadow .2s; }
+/* today, when it is also the picked day: its number on the filled circle */
+.cell.now.sel .top b { color: var(--on-accent); }
