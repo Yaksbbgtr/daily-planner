@@ -15,6 +15,7 @@ import { dayTime } from '../daytime.js';
 import * as R from '../regular.js';
 import { ago } from './settings.js';
 import * as mail from '../mailreview.js';
+import { dayGrid, after as calAfter } from './calendar.js';
 
 export const st = { day: null };
 
@@ -95,34 +96,19 @@ function glance(day, today, P) {
 
 const dayPlan = (day, today) => dayTime(day, today);
 
-function timeline(day, today, P = dayPlan(day, today), skip = new Set()) {
-  const { free, nowM } = P;
-  const anytime = P.anytime.filter((x) => !skip.has(x.id));
-  const timed = [...P.timed];
-  for (const b of free) timed.push({ kind: 'free', at: S.hhmm(b.s), b });
-  timed.sort((a, b) => a.at.localeCompare(b.at) || (a.kind === 'zman' ? -1 : 1));
-  let html = '', nowShown = nowM === null;
-  const nowLine = () => `<li class="nowline" aria-label="Now"><span>${esc(D.time(`${p2(Math.floor(nowM / 60))}:${p2(nowM % 60)}`))}</span></li>`;
-  for (const it of timed) {
-    const m = mins(it.at);
-    if (!nowShown && (m > nowM || (it.kind === 'free' && m >= nowM))) { html += nowLine(); nowShown = true; }
-    if (it.kind === 'free') html += `<li class="gap"><button class="plain" data-act="quickAdd" data-kind="task" data-date="${day}" data-time="${it.at}" aria-label="${esc(span(it.b.e - it.b.s))} free from ${esc(D.time(it.at))}. Add something">${esc(span(it.b.e - it.b.s))} free · ${esc(D.time(it.at))}–${esc(D.time(S.hhmm(it.b.e)))}</button></li>`;
-    else if (it.kind === 'routine') { const b = it.b; html += `<li class="slot rslot"><span class="time">${esc(D.time(b.at))}</span><button class="block rblock" data-act="editBlock" data-id="${esc(b.id)}" data-day="${day}" aria-label="${esc(b.title)}, ${esc(R.range(b))}, regular day. Edit"><span class="bubble" aria-hidden="true">${emojiOf({ ...b, k: 'routine' })}</span><span class="what"><span class="t" dir="auto">${esc(b.title)}</span>${b.end || b.open ? `<span class="meta">${[b.end ? esc(R.range(b)) : '', b.open ? 'Open for tasks' : ''].filter(Boolean).join('<i></i>')}</span>` : ''}</span></button></li>`; }
-    else if (it.kind === 'zman') html += `<li class="zman ${it.holy ? 'holy' : ''}"><span class="time">${esc(J.formatTime(it.when))}</span><span class="dot">${glyph(it.emoji)}</span><span class="t">${esc(it.name)}</span></li>`;
-    else if (it.kind === 'event') {
-      const e = it.e;
-      html += `<li class="slot"><span class="time">${e.time ? esc(D.time(e.time)) : ''}</span><button class="block" data-act="openEvent" data-id="${esc(e.id)}" data-day="${day}" ${e.occ ? `data-occ="${e.occ}"` : ''} style="--c:${color(e.color)}"><span class="bubble">${emojiOf({ ...e, k: 'event' })}</span><span class="what"><span class="t">${esc(e.title)}</span><span class="meta">${[e.time && e.end ? `${D.time(e.time)} – ${D.time(e.end)}` : e.cont && e.end ? `until ${D.time(e.end)}` : '', esc(e.loc || ''), e.apple ? esc(e.cal) : '', e.links?.length ? '🔗' : ''].filter(Boolean).join('<i></i>')}</span></span></button></li>`;
-    } else {
-      const t = it.t;
-      html += `<li class="slot ${t.done ? 'done' : ''}"><span class="time">${esc(D.time(t.time))}</span><div class="block task-block" style="--c:${color(t.color)}"><button class="bubble" data-act="toggleTask" data-id="${esc(t.id)}" aria-hidden="true" tabindex="-1">${emojiOf(t)}</button><button class="what" data-act="toggleTask" data-id="${esc(t.id)}" aria-hidden="true" tabindex="-1"><span class="t">${esc(t.title)}</span><span class="meta">${t.dur ? `${D.time(t.time)} – ${D.time(D.addMinutes(t.time, t.dur))}` : `${D.time(t.time)} · length not set`}${progOf(t) && !t.done ? ` · ${progOf(t)}%` : ''}</span>${progOf(t) && !t.done ? progBar(progOf(t)) : ''}</button><button class="editbtn" data-act="editTask" data-id="${esc(t.id)}" aria-label="Edit ${esc(t.title)}">${glyph('pencil')}</button><button class="check" data-act="toggleTask" data-id="${esc(t.id)}" role="checkbox" aria-checked="${!!t.done}" aria-label="${esc(t.title)}"></button></div></li>`;
-    }
-  }
-  if (!nowShown) html += nowLine();
-  const any = anytime.map((x) => (x.k === 'task' ? taskRow(x, { showDate: false }) : eventRows(day).split('</li>').find((r) => r.includes(`data-id="${esc(x.id)}"`)) + '</li>')).join('');
-  return `${any ? `<section class="card anytime"><header><h2>${skip.size ? 'Also today' : 'Anytime'}</h2><button class="plain" data-act="quickAdd" data-kind="task" data-date="${day}">Add</button></header><ul class="rows">${any}</ul></section>` : ''}
-    <section class="card"><header><h2>Timeline</h2>${R.types().length ? R.dayChip(day) : ''}<button class="plain" data-act="quickAdd" data-kind="event" data-date="${day}">Add</button></header>
-    ${timed.some((x) => x.kind !== 'zman') || P.anytime.length ? '' : '<p class="empty">Nothing planned. Tap + to add something.</p>'}<ol class="timeline">${html}</ol>${R.all().length ? '' : '<div class="pad-s links"><a class="plain" href="#/settings">Set up your regular day</a></div>'}</section>`;
+// Anytime: today's things without a time (the timed ones are on the Timeline tab).
+function anytimeCard(day, P, skip) {
+  const any = P.anytime.filter((x) => !skip.has(x.id)).map((x) => (x.k === 'task' ? taskRow(x, { showDate: false }) : eventRows(day).split('</li>').find((r) => r.includes(`data-id="${esc(x.id)}"`)) + '</li>')).join('');
+  return any ? `<section class="card anytime"><header><h2>${skip.size ? 'Also today' : 'Anytime'}</h2><button class="plain" data-act="quickAdd" data-kind="task" data-date="${day}">Add</button></header><ul class="rows">${any}</ul></section>` : '';
 }
+// Today has two tabs: the day at a glance, and its timeline, where anything with a time can be dragged to a new one.
+const switcher = (on) => `<nav class="seg planswitch" aria-label="Today">${[['', '#/today', 'Today'], ['timeline', '#/today/timeline', 'Timeline']].map(([k, href, n]) => `<a href="${href}" aria-current="${k === on ? 'page' : 'false'}">${n}</a>`).join('')}</nav>`;
+function timelinePage(day, today) {
+  return `<div class="today tl-page">${switcher('timeline')}<header class="bar"><h1>${esc(D.friendly(day, today))}</h1><div class="tools"><button class="plain" data-act="quickAdd" data-kind="event" data-date="${day}">Add</button></div></header>
+    <div class="daynav"><button class="roundbtn" data-act="dayStep" data-n="-1" aria-label="Day before">${icon('left')}</button>${day !== today ? `<button class="pillbtn" data-act="pickToday" data-day="${today}">Back to today</button>` : `<span class="hint">Hold anything and drag it to a new time</span>`}<button class="roundbtn" data-act="dayStep" data-n="1" aria-label="Day after">${icon('right')}</button></div>
+    ${R.types().length ? `<div class="chips">${R.dayChip(day)}</div>` : ''}${dayGrid(day)}</div>`;
+}
+export const after = (main) => { if (main.querySelector('.tl-page')) calAfter(main); };
 
 // Now and next: what is happening (an appointment, a timed task, a focus session, or free time) and the next fixed
 // commitment with a countdown.
@@ -202,6 +188,7 @@ export function render(sub) {
   if (!st.day) st.day = today;
   const day = st.day;
   if (sub === 'zmanim') return zmanimPage(day);
+  if (sub === 'timeline') return timelinePage(day, today);
   const heb = day === today ? J.hebrewNow() : { ...J.day(day), night: false };
   const items = J.day(day).items.filter((x) => x.kind !== 'parsha' && x.kind !== 'candles' && x.kind !== 'ends');
   const parsha = J.parshaFor(day);
@@ -213,7 +200,7 @@ export function render(sub) {
   const P = dayPlan(day, today);
   const top = day === today ? stableTop(today) : [];
   // Tap the day's name or date to jump to any day; the arrows step a day back or forward.
-  return `<div class="today"><header class="hero"><div class="daypick"><p class="eyebrow">${esc(hello)}</p><h1>${esc(D.weekday(day))} <span class="caret" aria-hidden="true">${icon('right')}</span></h1>
+  return `<div class="today">${switcher('')}<header class="hero"><div class="daypick"><p class="eyebrow">${esc(hello)}</p><h1>${esc(D.weekday(day))} <span class="caret" aria-hidden="true">${icon('right')}</span></h1>
       <p class="sub">${esc(D.monthDay(day))} · <span lang="he" dir="rtl">${esc(heb.full)}</span>${heb.night ? ' · after sunset' : ''}</p>
       <input type="date" id="daypick" data-change="pickDate" value="${day}" aria-label="Pick a day"></div>
       <div class="herobtns">${aiReady() ? '<button class="roundbtn spark" data-act="askClaude" aria-label="Ask Claude">✨</button>' : ''}<a class="roundbtn gear" href="#/settings" aria-label="Settings">${icon('settings')}</a></div></header>
@@ -225,7 +212,7 @@ export function render(sub) {
     ${day === today ? rituals(today) : ''}
     ${tefillin(day, today)}
     ${focusCard(day, today, P, top)}
-    <div class="cols"><div>${timeline(day, today, P, new Set(top.map((t) => t.id)))}</div><div class="folds">
+    <div class="cols"><div>${anytimeCard(day, P, new Set(top.map((t) => t.id)))}</div><div class="folds">
       ${fold('f-late', `<span class="${overdue ? 'late' : ''}">${overdue === late.length ? 'Overdue' : overdue ? 'Overdue and left from before' : 'Left from before'}</span>`, String(late.length), late.length ? `<div class="foldtools">${aiReady() ? '<button class="plain" data-act="askClaude" data-q="Find a good time for my overdue tasks in the next few days">✨ Reschedule</button>' : ''}<button class="plain" data-act="rollOver">Move all to today</button></div><ul class="rows">${late.map((t) => taskRow(t)).join('')}</ul>` : '')}
       ${fold('f-check', 'Daily checklist', '', checklist.card(day, today))}
       ${fold('f-habits', 'Habits', habitsMeta(day), habits(day, today))}

@@ -78,10 +78,10 @@ function block(it, d, wide) {
   const when = (a, b) => `${D.time(`${p2(Math.floor(a / 60))}:${p2(a % 60)}`)}${b < 1440 ? ' – ' + D.time(`${p2(Math.floor(b / 60))}:${p2(b % 60)}`) : ''}`;
   if (it.kind === 'event') {
     const e = it.e;
-    return `<button class="tb ${it.b - it.a < 45 ? 'short' : ''}" data-act="openEvent" data-id="${esc(e.id)}" data-day="${d}" ${e.occ ? `data-occ="${e.occ}"` : ''} style="${pos};--c:${color(e.color)}">${wide ? `<span class="bubble" aria-hidden="true">${emojiOf({ ...e, k: 'event' })}</span>` : ''}<span class="tx"><b dir="auto">${esc(e.title)}</b><span>${esc(when(it.a, it.b))}${wide && e.loc ? ' · ' + esc(e.loc) : ''}</span></span></button>`;
+    return `<button class="tb ${it.b - it.a < 45 ? 'short' : ''}" data-act="openEvent" data-id="${esc(e.id)}" data-day="${d}" ${e.occ ? `data-occ="${e.occ}"` : ''} ${e.time && !e.cont ? `data-move="event" data-a="${it.a}"` : ''} style="${pos};--c:${color(e.color)}">${wide ? `<span class="bubble" aria-hidden="true">${emojiOf({ ...e, k: 'event' })}</span>` : ''}<span class="tx"><b dir="auto">${esc(e.title)}</b><span>${esc(when(it.a, it.b))}${wide && e.loc ? ' · ' + esc(e.loc) : ''}</span></span></button>`;
   }
   const t = it.t;
-  return `<button class="tb task ${t.done ? 'done' : ''} ${it.b - it.a < 45 ? 'short' : ''}" data-act="editTask" data-id="${esc(t.id)}" style="${pos};--c:${color(t.color)}">${wide ? `<span class="bubble" aria-hidden="true">${emojiOf(t)}</span>` : ''}<span class="tx"><b dir="auto">${esc(t.title)}</b><span>${esc(when(it.a, it.b))}</span></span></button>`;
+  return `<button class="tb task ${t.done ? 'done' : ''} ${it.b - it.a < 45 ? 'short' : ''}" data-act="editTask" data-id="${esc(t.id)}" data-move="task" data-a="${it.a}" style="${pos};--c:${color(t.color)}">${wide ? `<span class="bubble" aria-hidden="true">${emojiOf(t)}</span>` : ''}<span class="tx"><b dir="auto">${esc(t.title)}</b><span>${esc(when(it.a, it.b))}</span></span></button>`;
 }
 // Your regular day sits behind everything else, across the whole column; tap a time to change it.
 function bands(d, wide) {
@@ -103,13 +103,15 @@ function grid(days, today) {
     ${days.map((d) => `<div class="tg-col ${d === today ? 'now' : ''}">${HOURS.map((h) => `<button class="tg-slot" data-act="quickAdd" data-kind="event" data-date="${d}" data-time="${p2(h)}:00" aria-label="Add at ${hourName(h)} on ${esc(D.shortDay(d))}" tabindex="-1"></button>`).join('')}
       ${bands(d, wide)}${timedOn(d).map((it) => block(it, d, wide)).join('')}${d === today ? `<i class="tg-now" style="top:calc(${((nowM / 60) * 100).toFixed(2)} * var(--hh) / 100)"></i>` : ''}</div>`).join('')}</div></div></div>`;
 }
+// One day's hours, for the Today > Timeline tab: the same grid as the calendar's Day view.
+export const dayGrid = (d) => grid([d], D.iso());
 export const scroll = { y: null };
 // After drawing: open the hours at the last place you were, or around now (or 7 AM).
 export function after(main) {
   const b = main.querySelector('#tgbody');
   if (!b) return;
   const hh = parseFloat(getComputedStyle(b.closest('.tgrid')).getPropertyValue('--hh')) || 56;
-  if (scroll.y === null) { const h = st.sel === D.iso() ? Math.max(0, new Date().getHours() - 2) : 7; scroll.y = h * hh; }
+  if (scroll.y === null) { const h = (main.querySelector('.tl-page') || st.sel === D.iso()) ? Math.max(0, new Date().getHours() - 2) : 7; scroll.y = h * hh; }
   b.scrollTop = scroll.y;
   b.onscroll = () => { scroll.y = b.scrollTop; };
 }

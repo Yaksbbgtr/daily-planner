@@ -1135,3 +1135,9 @@ a.ftile:active { transform: scale(.97); }
 .projbar .tools { margin-left: auto; }
 /* Segment labels stay on one line. */
 .seg button { white-space: nowrap; }
+
+/* Dragging to a new time on the hour grids (js/dragtime.js) */
+.tg-col .tb[data-move] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.tg-col .tb.moving { z-index: 6; overflow: visible; box-shadow: 0 10px 24px rgb(0 0 0 / .35); transition: none; }
+.tg-col .tb.moving::after { content: attr(data-to); position: absolute; right: 6px; top: -22px; padding: 1px 8px; border-radius: 999px; background: var(--hl); color: var(--on-hl); font-size: 12px; font-weight: 700; }
+.tl-page .tgrid { margin-top: 8px; }
