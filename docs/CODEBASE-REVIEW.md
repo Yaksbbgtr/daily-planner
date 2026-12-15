@@ -10,6 +10,8 @@ Sections: [Recommendations](#recommendations) · [All issues](#all-issues) · [D
 
 ## Recommendations
 
+**Done 2026-12-15:** 11.1 (CLAUDE.md and this file committed), 8.3 (`npm test` runs every `tests/*.test.js`), 8.4 (Playwright is a devDependency; `npm run test:browser`). Also found while doing that: `tests/browser.cjs` already fails on main at the note-folder step (line 164, folders became pages), so it has not been passing for a while.
+
 ### For Sure, Right Now (8)
 
 | # | Issue | Hours | Double review | Do after | Why |
