@@ -65,8 +65,11 @@ A scenario is a JSON file:
   `realsafari` = the real Safari app on this Mac through `safaridriver` (needs Safari > Settings > Advanced > "Show
   features for web developers", then Develop > "Allow Remote Automation"). Real Safari runs in its own clean
   automation session, local checkout only, with sync off; it has no fake clock, touch or request blocking, so actions
-  that need those are skipped there (see the "Real Safari" column in `docs/HARNESS-ACTIONS.md`). Run it with
-  `--device realsafari`.
+  that need those are skipped there (see the "Real Safari" column in `docs/HARNESS-ACTIONS.md`): a missing check is
+  skipped, a missing action ends that scenario on real Safari as "PASS (partly skipped)". Page errors aren't visible
+  through WebDriver, so `noErrors` is skipped there too. Run it with `--device realsafari`. **Safari must be quit
+  (⌘Q) first**: with Safari already open the session times out; it opens its own automation window and closes it
+  after the run. One-time setup (done 2026-12-15): Develop > Allow Remote Automation, `sudo safaridriver --enable`.
 - `seed`: records put on the device before the app starts (short form; ids, `u`, `made` and task defaults are filled in).
 - `clock`: a fake clock starting at that time (needed for `advance`). Without it the real time is used.
 - `serviceWorker: true`: let the service worker install (needed for offline tests). Off by default.

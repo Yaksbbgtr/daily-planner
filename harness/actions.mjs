@@ -231,7 +231,7 @@ const WD = {
   see: async (dev, a) => { if (!(await dev.wd.waitFind({ text: a.text, exact: a.exact }, a.timeout || 4000))) throw new Error(`"${a.text}" is not visible`); },
   notSee: async (dev, a) => { await wdSettle(200); if (await dev.wd.find({ text: a.text, exact: a.exact })) throw new Error(`"${a.text}" is visible`); },
   value: async (dev, a) => { const el = await wdField(dev, a.into); const v = await dev.wd.exec('return arguments[0].value', [el]); if (v !== a.equals) throw new Error(`field has "${v}", expected "${a.equals}"`); return v; },
-  route: 'same', record: 'same', noOverflow: 'same', menuOpen: 'same', noErrors: 'same',
+  route: 'same', record: 'same', noOverflow: 'same', menuOpen: 'same', // noErrors: WebDriver can't see page errors, so it is skipped there
 };
 WD.menu = async (dev, a) => { await wdTap(dev, { selector: '#menubtn' }); await wait(400); const el = await dev.wd.exec('return [...document.querySelectorAll("#drawer a")].find((x) => x.textContent.trim().includes(arguments[0])) || null', [a.item]); if (!el) throw new Error('no menu item ' + a.item); await dev.wd.click(el); await wdSettle(600); };
 for (const [k, f] of Object.entries(WD)) ACTIONS[k].wd = f === 'same' ? ACTIONS[k].run : f;

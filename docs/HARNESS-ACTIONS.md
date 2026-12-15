@@ -37,7 +37,7 @@ Any step may also have `"only": ["phone"]` (run on those devices only), `"shot":
 | `value` | Check what is typed in a field. | `into`: label, placeholder or CSS selector<br>`equals`: expected text | yes |
 | `route` | Check which screen is open (the hash in the address). | `is`: expected hash or its start, e.g. '#/tasks' | yes |
 | `record` | Check what was really saved on the device (the records in localStorage), e.g. a task with its parsed date and time. | `where`: fields that pick the record, e.g. {k:'task', title:'Call mom'}; a string starting with ~ means 'contains'<br>`has`: fields it must have, e.g. {time:"15:00", kind:"day"}; "@today"/"@tomorrow" for dates, "@set"/"@unset" for any value/none, "~x" for contains<br>`count`: or: how many records must match (0 = none) | yes |
-| `noErrors` | Check no JavaScript errors happened so far on this device (every run also checks this at the end). | – | yes |
+| `noErrors` | Check no JavaScript errors happened so far on this device (every run also checks this at the end). | – | no |
 | `noOverflow` | Check nothing sticks out sideways (no horizontal scrolling at phone width). | – | yes |
 | `menuOpen` | Check whether the ☰ menu is open. | `is`: true (default) or false | yes |
 

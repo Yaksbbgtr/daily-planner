@@ -57,7 +57,13 @@ for (const s of scenarios) {
       const t0 = Date.now();
       let msg = '', ok = true;
       const fn = dev.wd ? ACTIONS[kind].wd : ACTIONS[kind].run;
-      if (!fn) { console.log(`  – ${i + 1}. ${kind}: skipped (not available on ${name})`); res.steps.push({ n: i + 1, [st.check ? 'check' : 'do']: kind, ok: true, skipped: true, msg: 'skipped: not available on this device' }); continue; }
+      if (!fn) {
+        // A check that can't run here is skipped; an action that can't, ends this device's run (later steps depend on it).
+        console.log(`  – ${i + 1}. ${kind}: not available on ${name}${st.check ? ', skipped' : '; the rest of this scenario is skipped here'}`);
+        res.steps.push({ n: i + 1, [st.check ? 'check' : 'do']: kind, ok: true, skipped: true, msg: 'not available on this device' });
+        if (st.check) continue;
+        res.skipped = true; break;
+      }
       try { msg = (await fn(dev, args)) || ''; } catch (e) { ok = false; msg = e.message.split('\n')[0]; }
       const step = { n: i + 1, [st.check ? 'check' : 'do']: kind, args: Object.fromEntries(Object.entries(st).filter(([k]) => !['do', 'check'].includes(k))), ok, msg: String(msg).slice(0, 400), ms: Date.now() - t0 };
       if (!ok || st.shot) step.screenshot = await shot(dev, `${i + 1}-${kind}${ok ? '' : '-FAILED'}`);
@@ -70,7 +76,7 @@ for (const s of scenarios) {
     res.blockedRequests = [...new Set(dev.blocked)];
     if (dev.errors.length) { res.ok = false; console.log('  ✗ JavaScript errors: ' + dev.errors.slice(0, 5).join(' | ')); }
     if (res.blockedRequests.length) console.log(`  ! blocked ${res.blockedRequests.length} request(s) to outside sites (the safety guard): ${res.blockedRequests.slice(0, 3).join(', ')}`);
-    console.log(`  ${res.ok ? 'PASS' : 'FAIL'} — screenshot: ${res.finalScreenshot}`);
+    console.log(`  ${res.ok ? (res.skipped ? 'PASS (partly skipped)' : 'PASS') : 'FAIL'} — screenshot: ${res.finalScreenshot}`);
     if (!res.ok) failed++;
     results.push(res);
     await dev.close();
