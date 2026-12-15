@@ -104,12 +104,12 @@ function readRoute() {
   return Object.hasOwn(VIEWS, r[0]) ? r : ['today'];
 }
 // The tab bar is built once, so the highlight can slide from tab to tab instead of jumping.
-// Three tabs: Today, Plan (tasks, calendar, projects) and More (lists, notes, journal, settings).
-// The bottom bar (liquid glass): the main places, and More, which opens the menu with everything.
-const TABS = [['today', '#/today', 'Today'], ['tasks', '#/tasks', 'Tasks'], ['calendar', '#/calendar', 'Calendar'], ['notes', '#/notes', 'Notes'], ['more', '#/more', 'More']];
+// The bottom bar (liquid glass): the main places and Settings. Everything else is in the menu (☰, or swipe in from
+// the left edge).
+const TABS = [['today', '#/today', 'Today'], ['tasks', '#/tasks', 'Tasks'], ['calendar', '#/calendar', 'Calendar'], ['notes', '#/notes', 'Notes'], ['settings', '#/settings', 'Settings']];
 const nav = $('#nav');
 nav.innerHTML = `<span class="pill" aria-hidden="true"></span>` + TABS.map(([v, href, n]) => `<a href="${href}" data-tab="${v}" draggable="false">${icon(v)}<span>${n}</span></a>`).join('');
-const tabOf = (r) => (r[0] === 'today' && r[1] !== 'zmanim' ? 'today' : ['tasks', 'calendar', 'notes'].includes(r[0]) ? r[0] : 'more');
+const tabOf = (r) => (r[0] === 'today' && r[1] !== 'zmanim' ? 'today' : ['tasks', 'calendar', 'notes', 'settings'].includes(r[0]) ? r[0] : null);
 const tabNow = () => tabOf(route);
 const pill = $('.pill', nav);
 function placePill(el, animate = true) {
@@ -272,15 +272,12 @@ function endDrag(e) {
   setTimeout(() => { delete nav.dataset.justDragged; }, 400);
   const hit = nearestTab(e.clientX);
   placePill(hit);
-  if (hit?.dataset.tab === 'more') { placePill(nav.querySelector('[aria-current]')); menuOpen(true); return; }
   if (hit && hit.dataset.tab !== tabNow()) location.hash = hit.getAttribute('href');
 }
 nav.addEventListener('pointerup', endDrag);
 nav.addEventListener('pointercancel', endDrag);
 // A drag must not also count as a tap on the tab it started on.
 nav.addEventListener('click', (e) => { if (nav.dataset.justDragged) { e.preventDefault(); delete nav.dataset.justDragged; } }, true);
-// More opens the menu instead of a page.
-nav.addEventListener('click', (e) => { const a = e.target.closest('a[data-tab=more]'); if (a && !e.defaultPrevented) { e.preventDefault(); menuOpen(!drawer.classList.contains('open')); } });
 
 // Safari does not keep the page still when the content above what you are looking at changes size, and a redraw
 // replaces everything anyway. So before a redraw note where the item nearest the last tap sits on screen, and after
@@ -430,7 +427,7 @@ function go() {
   const swap = () => { route = r; document.activeElement?.blur?.(); scrollTo(0, 0); render(); if (focusAfter) { $(focusAfter)?.focus(); focusAfter = null; } };
   const to = tabOf(r);
   let dir = 'fade';
-  if (from !== to) dir = tabs.indexOf(to) > tabs.indexOf(from) ? 'next' : 'back';
+  if (from !== to && from && to) dir = tabs.indexOf(to) > tabs.indexOf(from) ? 'next' : 'back';
   else if (depth(r) !== depth(was)) dir = depth(r) > depth(was) ? 'next' : 'back';
   turn(swap, dir);
 }
