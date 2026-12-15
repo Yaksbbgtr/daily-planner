@@ -28,9 +28,9 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
 // Sync is switched off for every local run by serving js/config.js with CLOUD = null (so even a real Safari, where
 // requests can't be intercepted, can never reach the owner's Supabase).
 export const LOCAL_CONFIG = "export const CLOUD = null; export const PUSH = '';";
-export function serve() {
+export function serve({ localConfig = true } = {}) {
   const srv = http.createServer((q, r) => {
-    if (q.url.split('?')[0] === '/js/config.js') { r.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' }); return r.end(LOCAL_CONFIG); }
+    if (localConfig && q.url.split('?')[0] === '/js/config.js') { r.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' }); return r.end(LOCAL_CONFIG); }
     let p = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]));
     if (!p.startsWith(ROOT)) { r.writeHead(403); return r.end(); }
     if (p.endsWith('/')) p += 'index.html';
@@ -58,7 +58,7 @@ export function seedRecords(list = []) {
 // One device = one fresh browser context (no shared cookies, storage or caches with anything else, ever).
 // Safety: every request that leaves the page's own site is blocked and written down, so a run can never reach the
 // owner's Supabase account, Google or Claude. Local runs also switch sync off (js/config.js -> CLOUD = null).
-export async function openDevice(name, { base, local, scenario = {}, out }) {
+export async function openDevice(name, { base, local, scenario = {}, out, cloud = null }) {
   const d = DEVICES[name];
   if (!d) throw new Error(`Unknown device "${name}". Devices: ${Object.keys(DEVICES).join(', ')}`);
   if (d.engine === 'safaridriver') {
@@ -80,8 +80,11 @@ export async function openDevice(name, { base, local, scenario = {}, out }) {
   await ctx.route('**/*', (r) => {
     const u = r.request().url();
     if (u.startsWith(origin) || u.startsWith('data:') || u.startsWith('blob:')) return r.fallback();
+    // Cloud runs (test account only) may reach the Supabase project, but never Claude or push sending.
+    if (cloud && u.startsWith(cloud.origin) && !/\/functions\/v1\/(ai|remind)\b/.test(u)) return r.fallback();
     blocked.push(u); return r.abort();
   });
+  if (cloud) await ctx.addInitScript((sess) => { if (!localStorage.getItem('planner.auth')) localStorage.setItem('planner.auth', JSON.stringify(sess)); }, cloud.session);
   if (local) await ctx.route('**/js/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const CLOUD = null; export const PUSH = '';" }));
   if (scenario.seed) await ctx.addInitScript((recs) => { if (!localStorage.getItem('planner.data')) localStorage.setItem('planner.data', JSON.stringify({ v: 1, recs })); }, seedRecords(scenario.seed));
   if (scenario.unfold !== false) await ctx.addInitScript(() => { if (!localStorage.getItem('planner.folds')) localStorage.setItem('planner.folds', JSON.stringify(['f-late', 'f-check', 'f-habits', 'f-journal'])); });

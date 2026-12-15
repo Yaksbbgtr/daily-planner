@@ -102,15 +102,27 @@ A scenario is a JSON file:
   fails today (issue 6.1 in docs/CODEBASE-REVIEW.md).
 - When a screen is added or removed, update `ROUTES` in `harness/lib.mjs`.
 
-## Not covered yet (needs the owner's OK)
+## Cloud runs: real sync with the test account (started by the owner)
 
-1. **A separate test account on the real Supabase** (approved by the owner on 2026-12-15, waiting on setup): real
-   two-device sync, and real calls to the cloud functions the Mac helper, Gmail script and widget use, with the test
-   account's own keys. The account must be created by the owner in the Supabase dashboard (Authentication > Users >
-   Add user > Create new user, auto-confirm, email `planner-test@example.com`; a password is waiting in the Keychain item
-   "Daily Planner test account"). Claude may not create accounts, read the project's secret keys, or sign in with a
-   password on the production project itself; how the harness signs in to it still needs to be agreed.
-2. Later: the iPhone simulator (needs Xcode), and real Web Push delivery (needs a public HTTPS catcher).
+`npm run harness:cloud -- harness/scenarios/cloud-sync.json` runs scenarios marked `"cloud": true` against the **real
+Supabase project**, signed in as the dedicated test account `planner-test@example.com` (made by the owner on
+2026-12-15). Row-level security keeps it apart from the owner's data, and it is not on the Claude allowlist.
+
+- The password lives only in the Keychain item "Daily Planner test account"; `harness/cloud.mjs` reads it and gets a
+  fresh session for each device, refusing to go on if the session is for any other email.
+- Only the Supabase project is reachable; Claude (`functions/v1/ai`) and push sending (`functions/v1/remind`) stay
+  blocked, like every other outside site.
+- `"together": true` opens all the scenario's devices at once; each step runs on the devices in its `only` list
+  (default all). That is how a phone and a Mac sync to each other. `{run}` in step text becomes a per-run id, so a run
+  only looks at its own records.
+- `npm run harness:cloud-reset` marks every record of the test account deleted (the app's own way, through `push`).
+- **Claude never starts cloud runs itself**, because they sign in with a password on the live project: it writes the
+  scenario, asks the owner to run it (for example by typing `! npm run harness:cloud -- <scenario>` in Claude Code),
+  then reads the report. Plain `npm run harness:all` skips cloud scenarios.
+
+## Not covered yet
+
+- Later: the iPhone simulator (needs Xcode), and real Web Push delivery (needs a public HTTPS catcher).
 
 The older end-to-end test `tests/browser.cjs` (`npm run test:browser`) uses a fake Supabase backed by the real schema
 in PGlite and covers sync between two devices. Prefer the harness for new user-facing checks.

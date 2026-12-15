@@ -8,7 +8,9 @@
     "harness:all": "node harness/run.mjs harness/scenarios",
     "harness:deploy": "node harness/deploy-check.mjs",
     "harness:audit": "node harness/audit.mjs",
-    "harness:docs": "node harness/docs.mjs"
+    "harness:docs": "node harness/docs.mjs",
+    "harness:cloud": "node harness/run.mjs --cloud",
+    "harness:cloud-reset": "node harness/cloud.mjs reset"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.16",

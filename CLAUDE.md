@@ -38,7 +38,8 @@ a user-facing change. Its actions and checks are listed in `docs/HARNESS-ACTIONS
 outside sites, so it never touches the owner's account.
 
 **Run the harness only when the owner asks for it.** Don't run it on your own after a change or before a push; when
-it would help, say so and offer to run it.
+it would help, say so and offer to run it. Cloud runs (`npm run harness:cloud`, the real Supabase
+project with the test account) are always started by the owner, never by Claude.
 
 ## Project facts that are easy to get wrong
 

@@ -1,0 +1,23 @@
+{
+  "about": "Real sync through Supabase (test account): a task added on the phone appears on the Mac, ticking it on the Mac reaches the phone, and an offline edit arrives once back online",
+  "cloud": true,
+  "together": true,
+  "devices": ["phone", "mac"],
+  "steps": [
+    {"do": "open", "route": "#/tasks"},
+    {"do": "wait", "ms": 2500, "note": "let both devices sign in and finish their first sync"},
+    {"do": "type", "only": ["phone"], "into": "#newtask", "text": "Sync check {run}", "enter": true},
+    {"check": "see", "only": ["phone"], "text": "Sync check {run}"},
+    {"do": "wait", "only": ["mac"], "for": "Sync check {run}"},
+    {"do": "tick", "only": ["mac"], "title": "Sync check {run}"},
+    {"do": "wait", "only": ["phone"], "ms": 4000},
+    {"check": "record", "only": ["phone"], "where": {"k": "task", "title": "Sync check {run}"}, "has": {"done": "@set"}},
+    {"do": "offline", "only": ["phone"], "on": true},
+    {"do": "type", "only": ["phone"], "into": "#newtask", "text": "Offline edit {run}", "enter": true},
+    {"do": "wait", "only": ["mac"], "ms": 3000},
+    {"check": "notSee", "only": ["mac"], "text": "Offline edit {run}"},
+    {"do": "offline", "only": ["phone"], "on": false},
+    {"do": "wait", "only": ["mac"], "for": "Offline edit {run}"},
+    {"check": "noErrors"}
+  ]
+}
