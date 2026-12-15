@@ -27,7 +27,15 @@ Re-read this section every time, before planning, and check the plan against it.
 - Read the whole diff yourself, line by line, against the priorities above and the conventions in
   `docs/CODEBASE-REVIEW.md`.
 - For risky work (priority 4), also run a review with agents (for example `/code-review`) and fix what it finds.
-- Run `npm test`, and test the user-facing feature end to end in a real browser before calling it done.
+- Run `npm test`, and test the user-facing feature end to end in a real browser before calling it done (see the harness below).
+
+## Testing like a real user: the harness
+
+`docs/HARNESS.md` explains the test harness: real browser engines at iPhone and Mac size, driven like a person
+(tap, type, swipe, Shortcut links, offline), checking the screen and what was really saved. Read it before testing
+a user-facing change. Its actions and checks are listed in `docs/HARNESS-ACTIONS.md` (generated from
+`harness/actions.mjs`, the single source of truth; never edit the doc by hand). Its safety guard blocks every request to
+outside sites, so it never touches the owner's account.
 
 ## Project facts that are easy to get wrong
 

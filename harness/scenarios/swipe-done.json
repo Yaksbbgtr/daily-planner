@@ -1,0 +1,12 @@
+{
+  "about": "Swiping a task row right with a finger ticks it done",
+  "devices": ["phone"],
+  "seed": [{"id": "t1", "k": "task", "title": "Take out the trash"}],
+  "steps": [
+    {"do": "open", "route": "#/tasks"},
+    {"check": "see", "text": "Take out the trash"},
+    {"do": "swipeRow", "title": "Take out the trash", "direction": "right"},
+    {"check": "record", "where": {"id": "t1"}, "has": {"done": "@set"}},
+    {"check": "noErrors"}
+  ]
+}

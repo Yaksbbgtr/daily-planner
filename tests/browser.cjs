@@ -1,7 +1,8 @@
-// End-to-end check in Chromium with a fake GitHub. Usage: node tests/browser.cjs <playwright path> <screenshot dir>
-const { chromium } = require(process.argv[2]);
+// End-to-end check in Chromium with a fake Supabase. Usage: npm run test:browser
+// (or node tests/browser.cjs [playwright path] [screenshot dir]; defaults: this repo's playwright, a temp folder)
+const { chromium } = require(process.argv[2] || 'playwright');
 const http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert');
-const shots = process.argv[3];
+const shots = process.argv[3] || fs.mkdtempSync(path.join(require('os').tmpdir(), 'planner-shots-'));
 const root = path.join(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const srv = http.createServer((q, r) => {

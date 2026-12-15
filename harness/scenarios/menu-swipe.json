@@ -1,0 +1,12 @@
+{
+  "about": "On a phone, swiping in from the left edge opens the menu and a menu item goes to its screen",
+  "devices": ["phone"],
+  "steps": [
+    {"do": "open", "route": "#/today"},
+    {"do": "edgeSwipe"},
+    {"check": "menuOpen", "is": true},
+    {"do": "tap", "selector": "#drawer a[href='#/tasks']"},
+    {"check": "menuOpen", "is": false},
+    {"check": "route", "is": "#/tasks"}
+  ]
+}

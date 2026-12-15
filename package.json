@@ -1,1 +1,20 @@
-{"private":true,"type":"module","scripts":{"test":"node --test tests/unit.test.js tests/db.test.js tests/widget.test.js tests/applesync.test.js tests/model.test.js"},"devDependencies":{"@electric-sql/pglite":"^0.5.16"}}
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/",
+    "test:browser": "node tests/browser.cjs",
+    "harness": "node harness/run.mjs",
+    "harness:all": "node harness/run.mjs harness/scenarios",
+    "harness:deploy": "node harness/deploy-check.mjs",
+    "harness:audit": "node harness/audit.mjs",
+    "harness:docs": "node harness/docs.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.5.16",
+    "playwright": "^1.65.1"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

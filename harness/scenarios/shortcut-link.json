@@ -1,0 +1,13 @@
+{
+  "about": "The iOS 'Add a task' Shortcut link opens the Add box filled in as a task with its time, and saves nothing until Add",
+  "devices": ["phone", "safari"],
+  "steps": [
+    {"do": "link", "link": "#/add?kind=task&text=Call%20mom&time=3"},
+    {"check": "value", "into": "#qa", "equals": "Call mom at 3"},
+    {"check": "see", "text": "3:00 PM"},
+    {"check": "record", "where": {"k": "task", "title": "Call mom"}, "count": 0},
+    {"do": "tap", "selector": "#sheet .primary"},
+    {"check": "record", "where": {"k": "task", "title": "Call mom"}, "has": {"date": "@today", "time": "15:00"}},
+    {"check": "route", "is": "#/today"}
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "about": "Every main screen opens without errors and nothing sticks out sideways",
+  "devices": ["phone", "safari", "mac"],
+  "steps": [
+    {"do": "open", "route": "#/today"}, {"check": "noOverflow"},
+    {"do": "tab", "name": "Tasks"}, {"check": "route", "is": "#/tasks"}, {"check": "noOverflow"},
+    {"do": "tab", "name": "Calendar"}, {"check": "route", "is": "#/calendar"}, {"check": "noOverflow"},
+    {"do": "tab", "name": "Notes"}, {"check": "route", "is": "#/notes"}, {"check": "noOverflow"},
+    {"do": "menu", "item": "Lists"}, {"check": "route", "is": "#/lists"},
+    {"do": "menu", "item": "Zmanim"}, {"check": "route", "is": "#/today/zmanim"},
+    {"do": "menu", "item": "Settings"}, {"check": "route", "is": "#/settings"}, {"check": "noOverflow"},
+    {"check": "noErrors"}
+  ]
+}

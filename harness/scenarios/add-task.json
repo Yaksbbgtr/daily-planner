@@ -1,0 +1,14 @@
+{
+  "about": "Add a task with a time from the Add box, see it on Today, tick it done",
+  "devices": ["phone", "safari"],
+  "steps": [
+    {"do": "open", "route": "#/today"},
+    {"do": "quickAdd", "text": "Call the dentist tomorrow 3pm", "kind": "task"},
+    {"check": "record", "where": {"k": "task", "title": "Call the dentist"}, "has": {"date": "@tomorrow", "time": "15:00"}},
+    {"do": "quickAdd", "text": "Water the plants", "kind": "task"},
+    {"check": "see", "text": "Water the plants"},
+    {"do": "tick", "title": "Water the plants"},
+    {"check": "record", "where": {"k": "task", "title": "Water the plants"}, "has": {"done": "@set"}},
+    {"check": "noErrors"}
+  ]
+}

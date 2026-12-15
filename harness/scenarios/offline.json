@@ -1,0 +1,16 @@
+{
+  "about": "The installed app opens and saves with no network (service worker on)",
+  "devices": ["phone", "safari"],
+  "serviceWorker": true,
+  "steps": [
+    {"do": "open", "route": "#/today"},
+    {"do": "wait", "ms": 2500, "note": "let the service worker install and cache the app"},
+    {"do": "reload"},
+    {"do": "offline", "on": true},
+    {"do": "reload"},
+    {"check": "see", "text": "Today"},
+    {"do": "quickAdd", "text": "Offline errand", "kind": "task"},
+    {"check": "record", "where": {"k": "task", "title": "Offline errand"}, "has": {}},
+    {"do": "offline", "on": false}
+  ]
+}
