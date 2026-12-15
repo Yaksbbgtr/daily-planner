@@ -155,8 +155,11 @@ function appleCard(s, a, on, cals) {
 // Links for the Shortcuts app and Siri: an Open URLs action with one of these does that thing in the planner.
 function shortcutsCard() {
   const base = location.origin + location.pathname;
-  const links = [['Add something (asks what)', '#/add'], ['Add, filled in', '#/add?text=Call%20mom%20tomorrow%206pm'], ['Replan the rest of today', '#/replan'], ['Open Today', '#/now']];
-  return `<section class="card"><header><h2>Shortcuts and Siri</h2></header><div class="pad"><p>In the Shortcuts app, make a shortcut with <b>Open URLs</b> and one of these. Name it (say, “Plan my day”) and Siri runs it. Nothing is saved without you tapping Add or Apply.</p>
+  const links = [['Add something (asks what)', '#/add'], ['Add, filled in', '#/add?text=Call%20mom%20tomorrow%206pm'], ['Add a task with a time', '#/add?kind=task&text=Call%20mom&time=6pm'], ['Replan the rest of today', '#/replan'], ['Open Today', '#/now']];
+  return `<section class="card"><header><h2>Shortcuts and Siri</h2></header><div class="pad">
+    <p><b>Add a task</b> asks “What task?”, then “Add a time?” (say 3pm, or leave it blank), and opens the Add box filled in.</p>
+    <div class="links"><a class="plain" href="shortcuts/Add-a-task.shortcut" download="Add a task.shortcut">Get the “Add a task” shortcut</a></div>
+    <p>In the Shortcuts app, make a shortcut with <b>Open URLs</b> and one of these. Name it (say, “Plan my day”) and Siri runs it. Nothing is saved without you tapping Add or Apply.</p>
     <ul class="links col">${links.map(([n, h]) => `<li><span>${esc(n)}</span> <button class="plain" data-copylink="${esc(base + h)}">Copy link</button></li>`).join('')}</ul>
-    <p class="hint">Use a Text action with “Ask Each Time” and the add link to dictate: <code>${esc(base)}#/add?text=</code> then the text. A task’s own link (#/task/… and #/focus/…) opens it or starts focus on it; the phone widget uses these.</p></div></section>`;
+    <p class="hint">Use a Text action with “Ask Each Time” and the add link to dictate: <code>${esc(base)}#/add?text=</code> then the text, and add <code>&amp;time=</code> with a second Ask for Input for a time. A task’s own link (#/task/… and #/focus/…) opens it or starts focus on it; the phone widget uses these.</p></div></section>`;
 }

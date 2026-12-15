@@ -387,14 +387,24 @@ function turn(swap, dir) {
 }
 // Links that do something, for Shortcuts, Siri and the widget (the app opens on Today, then does it):
 //   #/add?text=Call%20mom%20tomorrow   the Add sheet, filled in (nothing is saved until you tap Add)
+//   #/add?kind=task&text=…&time=3pm   the same, with the answer to a separate "What time?" question
 //   #/task/<id>   that task      #/focus/<id>   focus on it      #/replan   Replan      #/now   Today
 const LINKS = {
-  add: (p, q) => E.quickAdd({ text: q.get('text') || '', kind: ['task', 'event', 'note'].includes(q.get('kind')) ? q.get('kind') : null }),
+  add: (p, q) => E.quickAdd({ text: [q.get('text') || '', whenText(q.get('time'))].filter(Boolean).join(' '), kind: ['task', 'event', 'note'].includes(q.get('kind')) ? q.get('kind') : null }),
   task: (p) => { const t = store.get(p[1]); if (t?.k === 'task') E.editTask(t); },
   focus: (p) => { const t = store.get(p[1]); if (t?.k === 'task' && !t.done) focus.start(t.id); },
   replan: () => replan.open(),
   now: () => {},
 };
+// The answer to a Shortcut's "What time?" question, made readable to the Add box: "3" → "at 3", "330" → "3:30",
+// "1530" → "15:30"; anything else ("3pm", "tomorrow 9am", "noon") goes in as typed. Blank means no time.
+function whenText(t) {
+  t = String(t || '').trim().replace(/\.$/, '');
+  if (!t || /^(no|none|nope|skip|nothing)$/i.test(t)) return '';
+  if (/^\d{1,2}$/.test(t)) return 'at ' + t;
+  const m = t.match(/^(\d{1,2})(\d\d)$/);
+  return m ? `${m[1]}:${m[2]}` : t;
+}
 function deepLink() {
   const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?');
   const p = path.split('/').map((x) => { try { return decodeURIComponent(x); } catch { return ''; } });
