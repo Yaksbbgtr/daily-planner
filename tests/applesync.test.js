@@ -114,9 +114,10 @@ test('a repeating reminder finished here and moved on by Apple reopens with its 
   assert.deepEqual(r1.ops[0].fields, { done: true });
   assert.equal(r1.base['r:E1'].v.done, true);
   // 2. Apple moved it to next week and left it open: the planner follows and does not complete it again.
-  const r2 = run({ apple: [rem({ rrule: 'Every week', due: '2026-12-18' })], recs: [task({ done: 900, rtext: 'Every week' })], base: r1.base });
+  const r2 = run({ apple: [rem({ rrule: 'Every week', due: '2026-12-18' })], recs: [task({ done: 900, rtext: 'Every week', prog: 100, spent: 30, checklist: [{ id: 's', t: 'Draft', on: true }] })], base: r1.base });
   assert.deepEqual(r2.ops, []);
-  assert.deepEqual(r2.patches[0].set, { due: '2026-12-18', done: null });
+  // The next time starts fresh: no progress, steps unticked.
+  assert.deepEqual(r2.patches[0].set, { due: '2026-12-18', done: null, prog: 0, spent: 0, checklist: [{ id: 's', t: 'Draft', on: false }] });
 });
 
 test('calendar: events the planner made follow moves made in Apple Calendar', () => {

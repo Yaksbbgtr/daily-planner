@@ -531,6 +531,7 @@ export function taskRow(t, { showDate = true, subs = false, noProj = false } = {
   if (pc && !t.done) meta.push(`<span class="nw">${pc}% done</span>`);
   if (t.checklist?.length) meta.push(`${glyph('check', 'g s')}${t.checklist.filter((x) => x.on).length}/${t.checklist.length}`);
   if (t.rule) meta.push(`${icon('repeat')}${esc(describe(t.rule))}`);
+  else if (t.src === 'rem' && t.rtext) meta.push(`${icon('repeat')}${esc(t.rtext)}`);
   const p = !noProj && t.proj && store.get(t.proj);
   if (p) meta.push(`${glyph('folder-kanban', 'g s')}${esc(p.title)}`);
   meta.push(...(t.tags || []).map((x) => `#${esc(x)}`));

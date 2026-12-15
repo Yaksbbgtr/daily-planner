@@ -112,6 +112,8 @@ export function reconcile({ kind, apple, complete, scope, recs, base, idFor, now
       else { Object.assign(set, pick(toRec(kind, A, a), f, kind)); notes.push(conflict(r, f, pv, av)); }
     }
     if (kind === 'rem' && 'rrule' in a && (r.rtext || null) !== (a.rrule || null)) set.rtext = a.rrule || null;
+    // A repeating reminder that Apple moved on to its next date starts that time fresh: no progress, steps unticked.
+    if (kind === 'rem' && b && (a.rrule || r.rtext) && !A.done && 'due' in set) Object.assign(set, { prog: 0, spent: 0, checklist: (r.checklist || []).map((x) => ({ ...x, on: false })) });
     if (notes.length) set.conflict = [...(Array.isArray(r.conflict) ? r.conflict : []), ...notes].slice(-5);
     if (Object.keys(set).length) out.patches.push({ id: r.id, u: r.u, set });
     if (Object.keys(toApple).length) out.ops.push({ op: 'update', ext: a.ext, rid: r.id, fields: toApple });
