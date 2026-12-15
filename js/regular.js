@@ -6,7 +6,7 @@
 import * as D from './dates.js';
 import * as store from './store.js';
 import { isRestDay } from './jewish.js';
-import { emojiOf, glyph, iconName, PICKS } from './emoji.js';
+import { emojiOf, glyph, iconName, iconChoices } from './emoji.js';
 import { esc, sheet, toast, $ } from './ui.js';
 
 const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'], DAYNAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -69,7 +69,7 @@ export function edit(b, { type, day } = {}) {
     <label class="check"><input type="checkbox" name="open" ${b.open ? 'checked' : ''}> Open for tasks</label>
     <p class="hint">On for times like work or homework, when tasks can be planned in. Off: the planner keeps this time free of tasks.</p>
     <fieldset><legend>Kind of day</legend>${pickTypes('type', tid)}</fieldset>
-    <fieldset><legend>Icon</legend><div class="emojis" role="radiogroup" aria-label="Icon"><label class="auto"><input type="radio" name="emoji" value="" ${b.emoji ? '' : 'checked'}><span>Auto</span></label>${PICKS.map((e) => `<label><input type="radio" name="emoji" value="${e}" ${iconName({ ...b, k: 'routine' }) === e && b.emoji ? 'checked' : ''} aria-label="${e.replace(/-/g, ' ')}"><span>${glyph(e)}</span></label>`).join('')}</div></fieldset>
+    <fieldset><legend>Icon</legend>${iconChoices(b.emoji ? iconName({ ...b, k: 'routine' }) : '')}</fieldset>
     ${day && !isNew ? `<button type="button" class="plain" data-act="quickAdd" data-kind="event" data-date="${esc(day)}" data-time="${esc(b.at)}">+ Add an event at ${esc(D.time(b.at))} instead</button>` : ''}
     <p class="err" role="alert" hidden></p>`, {
     del: isNew ? null : 'Delete',
@@ -97,7 +97,7 @@ export function editType(t) {
   sheet(isNew ? 'New kind of day' : 'Kind of day', `<label>Name <input name="title" ${isNew ? 'autofocus' : ''} value="${esc(t.title)}" placeholder="Bein hazmanim"></label>
     <fieldset><legend>Usually on</legend><div class="days" role="group" aria-label="Days">${DAYS.map((d, i) => `<label><input type="checkbox" name="wd" value="${i}" ${days.includes(i) ? 'checked' : ''} aria-label="${DAYNAMES[i]}"><span>${d}</span></label>`).join('')}</div>
     <p class="hint">Leave them all off for a kind of day you pick for certain dates, like a vacation. Saturday’s kind is used on Yom Tov too.</p></fieldset>
-    <fieldset><legend>Icon</legend><div class="emojis" role="radiogroup" aria-label="Icon">${PICKS.map((e) => `<label><input type="radio" name="emoji" value="${e}" ${(t.emoji || 'calendar') === e ? 'checked' : ''} aria-label="${e.replace(/-/g, ' ')}"><span>${glyph(e)}</span></label>`).join('')}</div></fieldset>
+    <fieldset><legend>Icon</legend>${iconChoices(t.emoji || 'calendar', { auto: false })}</fieldset>
     <p class="err" role="alert" hidden></p>`, {
     del: isNew ? null : 'Delete this kind of day',
     on: {

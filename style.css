@@ -286,6 +286,10 @@ legend { font-size: 14px; font-weight: 700; color: var(--soft); margin-bottom: 8
 .colors :checked + span { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--ink); }
 .emojis { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 8px; }
 .emojis span { display: grid; place-items: center; height: 48px; border-radius: 50%; background: var(--card); font-size: 24px; }
+.emojis .icongroup { grid-column: 1 / -1; margin: 10px 2px 0; font-size: 13px; font-weight: 700; color: var(--soft); }
+.emojis .none { grid-column: 1 / -1; }
+.emojis [hidden] { display: none; }
+.iconsearch { width: 100%; margin: 0 0 10px; }
 .emojis .auto span { font-size: 13px; font-weight: 800; color: var(--soft); }
 .emojis :checked + span { background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
 .days :focus-visible + span, .colors :focus-visible + span, .emojis :focus-visible + span { outline: 3px solid var(--accent); outline-offset: 3px; }

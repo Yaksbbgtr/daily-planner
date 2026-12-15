@@ -5,7 +5,7 @@ import { parse } from './quickadd.js';
 import { describe, nextAfter } from './recur.js';
 import { day as hebDay } from './jewish.js';
 import { $, esc, icon, sheet, closeSheet, toast, download, color } from './ui.js';
-import { PICKS, guess, emojiOf, glyph, iconName } from './emoji.js';
+import { iconChoices, guess, emojiOf, glyph, iconName } from './emoji.js';
 import { LEADS, DEFAULTS as REM, leadName } from './reminders.js';
 import * as ai from './ai.js';
 import * as M from './model.js';
@@ -47,7 +47,7 @@ function readRepeat(form, old, date) {
 function iconField(rec, kind) {
   const cur = rec.emoji ? iconName(rec) : '';
   return `<div class="picked"><span class="bubble" data-preview style="--c:${color(rec.color)}">${emojiOf({ ...rec, k: kind })}</span><div class="grow"><b>Icon</b><p class="hint">Pick one, or leave it on Auto</p></div></div>
-    <div class="emojis" role="radiogroup" aria-label="Icon"><label class="auto"><input type="radio" name="emoji" value="" ${cur ? '' : 'checked'} aria-label="Auto"><span>Auto</span></label>${PICKS.map((e) => `<label><input type="radio" name="emoji" value="${e}" ${cur === e ? 'checked' : ''} aria-label="${e.replace(/-/g, ' ')}"><span>${glyph(e)}</span></label>`).join('')}</div>`;
+    ${iconChoices(cur)}`;
 }
 function wireIcon(form, kind) {
   const upd = () => {

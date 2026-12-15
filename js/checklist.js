@@ -2,9 +2,8 @@
 // (Workout, Shabbos prep...). Each day starts fresh.
 import * as D from './dates.js';
 import * as store from './store.js';
-import { emojiOf, glyph, iconName } from './emoji.js';
+import { emojiOf, glyph, iconName, iconChoices } from './emoji.js';
 import { esc, sheet, toast, $ } from './ui.js';
-import { PICKS } from './emoji.js';
 
 export const PARTS = [['morning', 'Morning', 'sunrise'], ['afternoon', 'Afternoon', 'sun'], ['evening', 'Evening', 'sunset'], ['night', 'Night', 'moon']];
 export const st = { part: null, day: null };
@@ -55,7 +54,7 @@ export function edit(r, part) {
   sheet(isNew ? 'Add to checklist' : 'Checklist item', `<label>What <input name="title" ${isNew ? 'autofocus' : ''} value="${esc(r.title)}" placeholder="Make the bed"></label>
     <fieldset><legend>Which checklist</legend><div class="seg wide" role="radiogroup">${allParts().map(([k, n, e]) => `<label><input type="radio" name="part" value="${esc(k)}" ${r.part === k ? 'checked' : ''}><span>${glyph(e)} ${esc(n)}</span></label>`).join('')}</div></fieldset>
     <fieldset><legend>Days</legend><div class="days" role="group" aria-label="Days">${DAYS.map((d, i) => `<label><input type="checkbox" name="wd" value="${i}" ${days.includes(i) ? 'checked' : ''} aria-label="${DAYNAMES[i]}"><span>${d}</span></label>`).join('')}</div></fieldset>
-    <fieldset><legend>Icon</legend><div class="emojis" role="radiogroup" aria-label="Icon"><label class="auto"><input type="radio" name="emoji" value="" ${r.emoji ? '' : 'checked'}><span>Auto</span></label>${PICKS.map((e) => `<label><input type="radio" name="emoji" value="${e}" ${iconName(r) === e && r.emoji ? 'checked' : ''} aria-label="${e.replace(/-/g, ' ')}"><span>${glyph(e)}</span></label>`).join('')}</div></fieldset>
+    <fieldset><legend>Icon</legend>${iconChoices(r.emoji ? iconName(r) : '')}</fieldset>
     <p class="err" role="alert" hidden></p>`, {
     del: isNew ? null : 'Delete',
     on: {
@@ -78,7 +77,7 @@ export function editList(c) {
   const isNew = !c;
   c ||= { id: store.uid(), k: 'cklist', made: Date.now(), title: '', emoji: null };
   sheet(isNew ? 'New checklist' : 'Checklist', `<label>Name <input name="title" ${isNew ? 'autofocus' : ''} value="${esc(c.title)}" placeholder="Workout"></label>
-    <fieldset><legend>Icon</legend><div class="emojis" role="radiogroup" aria-label="Icon">${PICKS.map((e) => `<label><input type="radio" name="emoji" value="${e}" ${(c.emoji || 'list-todo') === e ? 'checked' : ''} aria-label="${e.replace(/-/g, ' ')}"><span>${glyph(e)}</span></label>`).join('')}</div></fieldset>
+    <fieldset><legend>Icon</legend>${iconChoices(c.emoji || 'list-todo', { auto: false })}</fieldset>
     <p class="err" role="alert" hidden></p>`, {
     del: isNew ? null : 'Delete checklist',
     on: {
