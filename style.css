@@ -1040,7 +1040,7 @@ main { padding-top: calc(env(safe-area-inset-top) + 64px); padding-bottom: calc(
 .seg [aria-pressed=true], .planswitch a[aria-current=page], .seg.wide :checked + span { box-shadow: 0 3px 8px rgb(0 0 0 / .16), 0 0 0 .5px rgb(0 0 0 / .06); }
 .seg button, .planswitch a, .seg.wide span { transition: background .2s, box-shadow .2s; }
 /* today, when it is also the picked day: its number on the filled circle */
-.cell.now.sel .top b { color: var(--on-accent); }
+.cell.now.sel .top b { color: var(--on-hl); }
 
 /* Task editor: When (Anytime / On a day / By a deadline) shows only the fields for the kind picked */
 .whenf [data-for] { display: none; margin-top: 10px; }

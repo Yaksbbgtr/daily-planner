@@ -223,6 +223,8 @@ test('quick add and Claude: “for Tuesdays and Thursdays” repeats weekly on t
   assert.deepEqual([x.title, x.rule.days, x.date, x.time], ['Shiur', [1], '2026-12-14', '20:00']);
   assert.deepEqual(p('Practice tuesdays, thursdays & sundays').rule.days, [0, 2, 4]);
   assert.equal(p('Lunch on tuesday').rule, null, 'one Tuesday is not a repeat');
+  x = p('Make coffee weekly on Fridays');
+  assert.deepEqual([x.title, x.rule, x.date], ['Make coffee', { f: 'weekly', n: 1, days: [5] }, '2026-12-11'], 'the leftover "weekly" leaves the title');
   const ai = await import('../js/ai.js');
   assert.deepEqual(ai.cleanRepeat({ f: 'weekly', n: 1, days: [4, 2, 9, 2] }), { f: 'weekly', n: 1, days: [2, 4] });
   assert.equal(ai.cleanRepeat({ f: 'hourly' }), null);

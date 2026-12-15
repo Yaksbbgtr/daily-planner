@@ -79,6 +79,8 @@ export function parse(text, today = iso()) {
     || take(/\s(?:every\s+(week|month|year)|(weekly|monthly|yearly))(?=\s)/i, (m) => {
       every(m[2] ? m[2].toLowerCase() : m[1].toLowerCase() + 'ly');
     });
+  // "weekly on Fridays", "every week on Mondays": the days set the repeat, and the leftover "weekly" says the same.
+  if (out.rule?.f === 'weekly' && out.rule.days) take(/\s(?:every\s+week|weekly)(?=\s)/i, () => {});
 
   // Numeric dates before times, so 11/30 and 2026-11-30 are not read as clock times.
   const setYmd = (y, m, d) => {
