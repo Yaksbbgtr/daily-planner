@@ -34,7 +34,7 @@ also run `npm run harness:all` and `npm test` → push → `npm run harness:depl
 |---|---|
 | Every action and check (the registry) | `harness/actions.mjs` `ACTIONS` |
 | Their documentation | `docs/HARNESS-ACTIONS.md`, generated from the registry; never edit by hand |
-| Devices (phone, safari, mac) | `harness/lib.mjs` `DEVICES` |
+| Devices (phone, safari, mac, realsafari) | `harness/lib.mjs` `DEVICES` (real Safari driver: `harness/webdriver.mjs`) |
 | Screens/routes the harness knows | `harness/lib.mjs` `ROUTES` (update when a screen is added) |
 | Server, safety guard, seeding, drags, screenshots | `harness/lib.mjs` |
 | Scenarios | `harness/scenarios/*.json` |
@@ -61,7 +61,12 @@ A scenario is a JSON file:
 ```
 
 - `devices` (default `["phone"]`): `phone` = iPhone-size Chromium with real touch (swipes work); `safari` =
-  iPhone-size WebKit, the Safari engine (taps work, swipes fall back to mouse drags); `mac` = desktop window.
+  iPhone-size WebKit, the Safari engine (taps work, swipes fall back to mouse drags); `mac` = desktop window;
+  `realsafari` = the real Safari app on this Mac through `safaridriver` (needs Safari > Settings > Advanced > "Show
+  features for web developers", then Develop > "Allow Remote Automation"). Real Safari runs in its own clean
+  automation session, local checkout only, with sync off; it has no fake clock, touch or request blocking, so actions
+  that need those are skipped there (see the "Real Safari" column in `docs/HARNESS-ACTIONS.md`). Run it with
+  `--device realsafari`.
 - `seed`: records put on the device before the app starts (short form; ids, `u`, `made` and task defaults are filled in).
 - `clock`: a fake clock starting at that time (needed for `advance`). Without it the real time is used.
 - `serviceWorker: true`: let the service worker install (needed for offline tests). Off by default.
@@ -73,7 +78,8 @@ A scenario is a JSON file:
 - Every run uses **fresh browser contexts**: never the owner's browser, profile, account or data.
 - **Every request to another site is blocked and listed** in the report (Supabase, Google, Claude, anything). So a run
   can never write to the owner's account, send a push to their phone, or spend Claude credits.
-- Local runs switch sync off (`js/config.js` is replaced with `CLOUD = null`), so the app works purely on the device.
+- Local runs switch sync off (the harness server answers `js/config.js` with `CLOUD = null`), so the app works purely
+  on the device, in every browser including real Safari.
 - `--live` runs are signed out, against the public site, with the same guard.
 - Not covered on purpose (would touch real data): the owner's Mac helper, Apple Calendar/Reminders, Gmail, the
   owner's Shortcuts, real Web Push, the Claude function. See "Not covered yet" below.
@@ -82,7 +88,8 @@ A scenario is a JSON file:
 
 - **Add an action** only when a person can do it and no existing action covers it. Put it in `ACTIONS` with a plain
   `does`, every parameter in `params`, and drive the real UI (taps, typing, drags), not internal functions. Checks
-  set `check: true` and may read saved data. Then run `npm run harness:docs` and `npm test`.
+  set `check: true` and may read saved data (through `dev.evaluate`, so they work on every device). Add a `WD` entry
+  for real Safari when it can work there. Then run `npm run harness:docs` and `npm test`.
 - **Prefer what a person sees**: find elements by visible text or accessible label; use a CSS `selector` only when
   there is nothing visible to point at.
 - **Name scenarios after the user journey** (`add-task.json`, `offline.json`), one journey per file, each starting from a
@@ -94,11 +101,13 @@ A scenario is a JSON file:
 
 ## Not covered yet (needs the owner's OK)
 
-These were planned with the owner on 2026-12-15 and wait for a decision:
-1. **A separate test account on the real Supabase** (email/password sign-in, new sign-ups off): real two-device sync,
-   and real calls to the cloud functions the Mac helper, Gmail script and widget use, with the test account's own keys.
-2. **Real desktop Safari** through `safaridriver` (needs Safari > Develop > Allow Remote Automation).
-3. Later: the iPhone simulator (needs Xcode), and real Web Push delivery (needs a public HTTPS catcher).
+1. **A separate test account on the real Supabase** (approved by the owner on 2026-12-15, waiting on setup): real
+   two-device sync, and real calls to the cloud functions the Mac helper, Gmail script and widget use, with the test
+   account's own keys. The account must be created by the owner in the Supabase dashboard (Authentication > Users >
+   Add user > Create new user, auto-confirm, email `planner-test@example.com`; a password is waiting in the Keychain item
+   "Daily Planner test account"). Claude may not create accounts, read the project's secret keys, or sign in with a
+   password on the production project itself; how the harness signs in to it still needs to be agreed.
+2. Later: the iPhone simulator (needs Xcode), and real Web Push delivery (needs a public HTTPS catcher).
 
 The older end-to-end test `tests/browser.cjs` (`npm run test:browser`) uses a fake Supabase backed by the real schema
 in PGlite and covers sync between two devices. Prefer the harness for new user-facing checks.

@@ -6,6 +6,8 @@
 // - Prefer driving the real UI (taps, typing, swipes). Reading saved data is allowed only in checks ("record").
 // - Each entry: { does, params: {name: 'description'}, check?: true, run: async (dev, args, h) => message? }.
 //   Throw an Error to fail the step; return a short string to say what happened.
+// - Real Safari (device "realsafari", WebDriver) runs an action's `wd(dev, args)` instead of `run`; `wd: 'same'`
+//   means run() already works there (it only uses dev.evaluate). Actions without wd are skipped on real Safari.
 import { drag, shot } from './lib.mjs';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -27,7 +29,7 @@ async function press(dev, loc) {
   if (isTouch(dev)) await loc.tap({ timeout: 5000 }); else await loc.click({ timeout: 5000 });
 }
 const settle = (dev, ms = 350) => (dev.clock ? dev.page.clock.runFor(ms) : wait(ms));
-const records = (dev) => dev.page.evaluate(() => JSON.parse(localStorage.getItem('planner.data') || '{"recs":{}}').recs);
+const records = (dev) => dev.evaluate(() => JSON.parse(localStorage.getItem('planner.data') || '{"recs":{}}').recs);
 // A wanted value: plain values must be equal; '~text' means the field contains text; '@set' means any non-empty
 // value (e.g. done), '@unset' means null/missing.
 const same = (have, want) => (want === '@set' ? have != null && have !== '' && have !== false : want === '@unset' ? have == null
@@ -164,14 +166,14 @@ export const ACTIONS = {
   route: {
     check: true, does: 'Check which screen is open (the hash in the address).',
     params: { is: "expected hash or its start, e.g. '#/tasks'" },
-    run: async (dev, a) => { const h = await dev.page.evaluate(() => location.hash); if (!h.startsWith(a.is)) throw new Error(`on ${h}, expected ${a.is}`); return h; },
+    run: async (dev, a) => { const h = await dev.evaluate(() => location.hash); if (!h.startsWith(a.is)) throw new Error(`on ${h}, expected ${a.is}`); return h; },
   },
   record: {
     check: true, does: 'Check what was really saved on the device (the records in localStorage), e.g. a task with its parsed date and time.',
     params: { where: "fields that pick the record, e.g. {k:'task', title:'Call mom'}; a string starting with ~ means 'contains'", has: 'fields it must have, e.g. {time:"15:00", kind:"day"}; "@today"/"@tomorrow" for dates, "@set"/"@unset" for any value/none, "~x" for contains', count: 'or: how many records must match (0 = none)' },
     run: async (dev, a) => {
-      const today = await dev.page.evaluate(() => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); });
-      const tomorrow = await dev.page.evaluate(() => { const d = new Date(Date.now() + 864e5); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); });
+      const today = await dev.evaluate(() => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); });
+      const tomorrow = await dev.evaluate(() => { const d = new Date(Date.now() + 864e5); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); });
       const fix = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, v === '@today' ? today : v === '@tomorrow' ? tomorrow : v]));
       const all = Object.values(await records(dev)).filter((r) => !r.del && matches(r, fix(a.where)));
       if (a.count != null) { if (all.length !== a.count) throw new Error(`${all.length} records match, expected ${a.count}`); return `${all.length} match`; }
@@ -191,16 +193,48 @@ export const ACTIONS = {
     check: true, does: 'Check nothing sticks out sideways (no horizontal scrolling at phone width).',
     params: {},
     run: async (dev) => {
-      const w = await dev.page.evaluate(() => [document.documentElement.scrollWidth, innerWidth, [...document.querySelectorAll('#main *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 1; }).slice(0, 3).map((e) => e.tagName + '.' + e.className).join(', ')]);
+      const w = await dev.evaluate(() => [document.documentElement.scrollWidth, innerWidth, [...document.querySelectorAll('#main *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 1; }).slice(0, 3).map((e) => e.tagName + '.' + e.className).join(', ')]);
       if (w[0] > w[1] + 1) throw new Error(`page is ${w[0]}px wide on a ${w[1]}px screen: ${w[2]}`);
     },
   },
   menuOpen: {
     check: true, does: 'Check whether the ☰ menu is open.',
     params: { is: 'true (default) or false' },
-    run: async (dev, a) => { const o = await dev.page.evaluate(() => document.querySelector('#drawer').classList.contains('open')); if (o !== (a.is !== false)) throw new Error(`menu is ${o ? 'open' : 'closed'}`); },
+    run: async (dev, a) => { const o = await dev.evaluate(() => document.querySelector('#drawer').classList.contains('open')); if (o !== (a.is !== false)) throw new Error(`menu is ${o ? 'open' : 'closed'}`); },
   },
 };
+
+// ---------- real Safari (WebDriver) versions ----------
+const wdSettle = (ms = 400) => wait(ms);
+async function wdTap(dev, a) { const el = await dev.wd.waitFind(a); if (!el) throw new Error('nothing visible matches ' + JSON.stringify(a)); await dev.wd.exec('arguments[0].scrollIntoView({block:"center"})', [el]); await dev.wd.click(el); await wdSettle(); }
+async function wdField(dev, into) { return (await dev.wd.waitFind({ label: into }, 1500)) || (await dev.wd.waitFind({ selector: into }, 3000)); }
+const WD = {
+  open: async (dev, a) => { await dev.wd.go(dev.base + (a.route || '#/today')); await wdSettle(800); },
+  link: async (dev, a) => { await dev.wd.go(dev.base + a.link); await wdSettle(900); },
+  reload: async (dev) => { await dev.wd.exec('location.reload()'); await wdSettle(1000); },
+  tab: (dev, a) => wdTap(dev, { selector: `#nav a[data-tab=${a.name.toLowerCase()}]` }),
+  tap: (dev, a) => wdTap(dev, a),
+  type: async (dev, a) => { const el = await wdField(dev, a.into); if (!el) throw new Error('no field ' + a.into); await dev.wd.clear(el); await dev.wd.keys(el, a.text + (a.enter ? '\uE007' : '')); await wdSettle(); },
+  wait: async (dev, a) => { if (a.for) { if (!(await dev.wd.waitFind({ text: a.for }, 10000))) throw new Error('never saw ' + a.for); } else await wait(a.ms || 500); },
+  screenshot: (dev, a) => dev.shot(a.name || 'shot'),
+  quickAdd: async (dev, a) => {
+    if (!/#\/today/.test(await dev.evaluate(() => location.hash))) await WD.open(dev, {});
+    const plain = await dev.wd.find({ selector: '#main [data-act=quickAdd][data-kind=task]:not([data-time])' });
+    await wdTap(dev, plain ? { selector: '#main [data-act=quickAdd][data-kind=task]:not([data-time])' } : { selector: '#main [data-act=quickAdd]' });
+    const qa = await dev.wd.waitFind({ selector: '#qa' }); await dev.wd.keys(qa, a.text); await wdSettle(250);
+    if (a.kind) await wdTap(dev, { selector: `#sheet [data-kind=${a.kind}]` });
+    const preview = await dev.evaluate(() => document.querySelector('#sheet .preview')?.textContent || '');
+    if (a.submit !== false) { await wdTap(dev, { selector: '#sheet .primary' }); await wdSettle(500); }
+    return 'preview: ' + preview.trim();
+  },
+  tick: async (dev, a) => { await wdTap(dev, { selector: `[role=checkbox][aria-label="${a.title.replace(/"/g, '\\"')}"]` }); await wdSettle(500); },
+  see: async (dev, a) => { if (!(await dev.wd.waitFind({ text: a.text, exact: a.exact }, a.timeout || 4000))) throw new Error(`"${a.text}" is not visible`); },
+  notSee: async (dev, a) => { await wdSettle(200); if (await dev.wd.find({ text: a.text, exact: a.exact })) throw new Error(`"${a.text}" is visible`); },
+  value: async (dev, a) => { const el = await wdField(dev, a.into); const v = await dev.wd.exec('return arguments[0].value', [el]); if (v !== a.equals) throw new Error(`field has "${v}", expected "${a.equals}"`); return v; },
+  route: 'same', record: 'same', noOverflow: 'same', menuOpen: 'same', noErrors: 'same',
+};
+WD.menu = async (dev, a) => { await wdTap(dev, { selector: '#menubtn' }); await wait(400); const el = await dev.wd.exec('return [...document.querySelectorAll("#drawer a")].find((x) => x.textContent.trim().includes(arguments[0])) || null', [a.item]); if (!el) throw new Error('no menu item ' + a.item); await dev.wd.click(el); await wdSettle(600); };
+for (const [k, f] of Object.entries(WD)) ACTIONS[k].wd = f === 'same' ? ACTIONS[k].run : f;
 
 // Checks the shape of a scenario step before anything runs, so a typo fails fast with a useful message.
 export function checkStep(step, i) {

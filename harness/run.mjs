@@ -45,7 +45,9 @@ let failed = 0;
 for (const s of scenarios) {
   const devices = (opt('--device') || (s.devices || ['phone']).join(',')).split(',').filter((d) => !s.devices || s.devices.includes(d) || opt('--device'));
   for (const name of devices) {
-    const dev = await openDevice(name, { base, local: !live, scenario: s, out });
+    let dev;
+    try { dev = await openDevice(name, { base, local: !live, scenario: s, out }); }
+    catch (e) { console.log(`\n▶ ${s.name} on ${name}\n  ✗ could not start the device: ${e.message}`); results.push({ scenario: s.name, file: s.file, device: name, ok: false, steps: [], errors: [e.message], blockedRequests: [], finalScreenshot: '' }); failed++; continue; }
     dev.label = `${s.name}-${name}`;
     const res = { scenario: s.name, file: s.file, device: name, steps: [], ok: true };
     console.log(`\n▶ ${s.name} on ${name}${live ? ' (LIVE site)' : ''}${s.about ? ' — ' + s.about : ''}`);
@@ -54,7 +56,9 @@ for (const s of scenarios) {
       const kind = st.do || st.check, args = { ...st };
       const t0 = Date.now();
       let msg = '', ok = true;
-      try { msg = (await ACTIONS[kind].run(dev, args)) || ''; } catch (e) { ok = false; msg = e.message.split('\n')[0]; }
+      const fn = dev.wd ? ACTIONS[kind].wd : ACTIONS[kind].run;
+      if (!fn) { console.log(`  – ${i + 1}. ${kind}: skipped (not available on ${name})`); res.steps.push({ n: i + 1, [st.check ? 'check' : 'do']: kind, ok: true, skipped: true, msg: 'skipped: not available on this device' }); continue; }
+      try { msg = (await fn(dev, args)) || ''; } catch (e) { ok = false; msg = e.message.split('\n')[0]; }
       const step = { n: i + 1, [st.check ? 'check' : 'do']: kind, args: Object.fromEntries(Object.entries(st).filter(([k]) => !['do', 'check'].includes(k))), ok, msg: String(msg).slice(0, 400), ms: Date.now() - t0 };
       if (!ok || st.shot) step.screenshot = await shot(dev, `${i + 1}-${kind}${ok ? '' : '-FAILED'}`);
       res.steps.push(step);
@@ -69,7 +73,7 @@ for (const s of scenarios) {
     console.log(`  ${res.ok ? 'PASS' : 'FAIL'} — screenshot: ${res.finalScreenshot}`);
     if (!res.ok) failed++;
     results.push(res);
-    await dev.browser.close();
+    await dev.close();
   }
 }
 server?.close();

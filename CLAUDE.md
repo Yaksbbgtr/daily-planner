@@ -27,7 +27,7 @@ Re-read this section every time, before planning, and check the plan against it.
 - Read the whole diff yourself, line by line, against the priorities above and the conventions in
   `docs/CODEBASE-REVIEW.md`.
 - For risky work (priority 4), also run a review with agents (for example `/code-review`) and fix what it finds.
-- Run `npm test`, and test the user-facing feature end to end in a real browser before calling it done (see the harness below).
+- Run `npm test`, and test the user-facing feature end to end before calling it done (with the harness only when the owner asks; see below).
 
 ## Testing like a real user: the harness
 
@@ -36,6 +36,9 @@ Re-read this section every time, before planning, and check the plan against it.
 a user-facing change. Its actions and checks are listed in `docs/HARNESS-ACTIONS.md` (generated from
 `harness/actions.mjs`, the single source of truth; never edit the doc by hand). Its safety guard blocks every request to
 outside sites, so it never touches the owner's account.
+
+**Run the harness only when the owner asks for it.** Don't run it on your own after a change or before a push; when
+it would help, say so and offer to run it.
 
 ## Project facts that are easy to get wrong
 

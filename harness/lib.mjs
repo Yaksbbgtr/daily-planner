@@ -20,12 +20,17 @@ export const DEVICES = {
   phone: { engine: 'chromium', profile: 'iPhone 15', touch: 'cdp', about: 'iPhone 15 size, Chromium, real touch events (swipes work)' },
   safari: { engine: 'webkit', profile: 'iPhone 15', touch: 'tap', about: 'iPhone 15 size, WebKit (Safari engine); taps work, swipes fall back to mouse drags' },
   mac: { engine: 'chromium', viewport: { width: 1280, height: 860 }, touch: 'none', about: 'Mac window, Chromium, mouse and keyboard' },
+  realsafari: { engine: 'safaridriver', touch: 'none', about: 'the real Safari app on this Mac (WebDriver; needs Safari > Develop > Allow Remote Automation). No request blocking or fake clock: local runs only, sync is off' },
 };
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
 // Serves the repo the way GitHub Pages does (no build step), on 127.0.0.1 so service workers are allowed.
+// Sync is switched off for every local run by serving js/config.js with CLOUD = null (so even a real Safari, where
+// requests can't be intercepted, can never reach the owner's Supabase).
+export const LOCAL_CONFIG = "export const CLOUD = null; export const PUSH = '';";
 export function serve() {
   const srv = http.createServer((q, r) => {
+    if (q.url.split('?')[0] === '/js/config.js') { r.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' }); return r.end(LOCAL_CONFIG); }
     let p = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]));
     if (!p.startsWith(ROOT)) { r.writeHead(403); return r.end(); }
     if (p.endsWith('/')) p += 'index.html';
@@ -56,6 +61,11 @@ export function seedRecords(list = []) {
 export async function openDevice(name, { base, local, scenario = {}, out }) {
   const d = DEVICES[name];
   if (!d) throw new Error(`Unknown device "${name}". Devices: ${Object.keys(DEVICES).join(', ')}`);
+  if (d.engine === 'safaridriver') {
+    if (!local) throw new Error('realsafari runs only against this checkout (no --live): WebDriver cannot block outside requests');
+    const { openSafari } = await import('./webdriver.mjs');
+    return openSafari(name, d, { base, scenario, out, seed: scenario.seed ? seedRecords(scenario.seed) : null });
+  }
   const browser = await pw[d.engine].launch();
   const opts = d.profile ? { ...pw.devices[d.profile] } : { viewport: d.viewport };
   if (d.engine === 'webkit' && opts.defaultBrowserType) delete opts.defaultBrowserType;
@@ -82,7 +92,8 @@ export async function openDevice(name, { base, local, scenario = {}, out }) {
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::ERR_FAILED/.test(m.text())) errors.push('console: ' + m.text()); });
   if (scenario.clock) await page.clock.install({ time: new Date(scenario.clock) });
   const cdp = d.touch === 'cdp' ? await ctx.newCDPSession(page) : null;
-  return { name, device: d, browser, ctx, page, cdp, base, errors, blocked, out, shots: [], clock: !!scenario.clock };
+  return { name, device: d, browser, ctx, page, cdp, base, errors, blocked, out, shots: [], clock: !!scenario.clock,
+    evaluate: (fn, arg) => page.evaluate(fn, arg), close: () => browser.close() };
 }
 
 // A finger drag from (x0,y0) to (x1,y1) over ms milliseconds. Real touch events on "phone", a mouse drag elsewhere
@@ -103,6 +114,7 @@ export async function drag(dev, x0, y0, x1, y1, ms = 300, steps = 12) {
 }
 
 export async function shot(dev, label) {
+  if (dev.wd) return dev.shot(label);
   const file = path.join(dev.out, `${dev.label || dev.name}-${String(dev.shots.length + 1).padStart(2, '0')}-${label.replace(/[^a-z0-9]+/gi, '-').slice(0, 40)}.png`);
   await dev.page.screenshot({ path: file }).catch(() => {});
   dev.shots.push(file);

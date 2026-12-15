@@ -8,13 +8,13 @@ import { ACTIONS } from './actions.mjs';
 import { ROOT, DEVICES, ROUTES } from './lib.mjs';
 
 export function actionsDoc() {
-  const row = ([n, a]) => `| \`${n}\` | ${a.does} | ${Object.entries(a.params).map(([p, d]) => `\`${p}\`: ${d}`).join('<br>') || '–'} |`;
+  const row = ([n, a]) => `| \`${n}\` | ${a.does} | ${Object.entries(a.params).map(([p, d]) => `\`${p}\`: ${d}`).join('<br>') || '–'} | ${a.wd ? 'yes' : 'no'} |`;
   const list = Object.entries(ACTIONS);
   return ['# Harness actions and checks', '', '<!-- Made by `npm run harness:docs` from harness/actions.mjs. Do not edit by hand. -->', '',
     'Use actions as `{"do": "<name>", ...params}` and checks as `{"check": "<name>", ...params}` in a scenario\'s `steps`.',
     'Any step may also have `"only": ["phone"]` (run on those devices only), `"shot": true` (screenshot after it) and `"note"`.', '',
-    '## Actions', '', '| Name | What it does | Parameters |', '|---|---|---|', ...list.filter(([, a]) => !a.check).map(row), '',
-    '## Checks', '', '| Name | What it checks | Parameters |', '|---|---|---|', ...list.filter(([, a]) => a.check).map(row), '',
+    '## Actions', '', '| Name | What it does | Parameters | Real Safari |', '|---|---|---|---|', ...list.filter(([, a]) => !a.check).map(row), '',
+    '## Checks', '', '| Name | What it checks | Parameters | Real Safari |', '|---|---|---|---|', ...list.filter(([, a]) => a.check).map(row), '',
     '## Devices', '', ...Object.entries(DEVICES).map(([k, d]) => `- \`${k}\`: ${d.about}`), '',
     '## Routes', '', ROUTES.map((r) => `\`${r}\``).join(' · '), ''].join('\n');
 }
