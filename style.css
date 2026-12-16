@@ -744,7 +744,7 @@ button.spark[data-aisteps] { margin-top: 10px; }
 .task .meta .src { display: inline-flex; gap: 3px; align-items: center; }
 
 /* Overhaul phase 2: Today / Plan / More, Now and Next, Top 3, folded extras. */
-:root { --dock: min(340px, calc(100vw - 32px)); }
+:root { --dock: min(480px, calc(100vw - 20px)); }
 .glancecard.nownext { justify-content: flex-start; gap: 10px; padding: 14px; }
 .nownext .nowrow { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; color: var(--ink); text-decoration: none; padding: 4px 4px; border-radius: 14px; width: 100%; }
 .nownext .nowrow + .nowrow { border-top: 1px solid var(--line); padding-top: 10px; border-radius: 0; }
@@ -1143,14 +1143,19 @@ a.ftile:active { transform: scale(.97); }
 /* Timeline: its own screen, filling it. The header sits beside ☰, the hours run edge to edge and down under the
    bottom bar, and only the hours scroll, so nothing slides under ☰ (2026-12-16) */
 .tl-page { display: flex; flex-direction: column; height: calc(100dvh - env(safe-area-inset-top) - 64px); margin-bottom: calc(-1 * (env(safe-area-inset-bottom) + 104px)); }
-.tl-page .bar { margin: -54px 0 6px; padding-left: 56px; min-height: 44px; gap: 6px 8px; }
+.tl-page .bar { margin: -54px 0 8px; padding-left: 52px; min-height: 44px; gap: 6px; flex-wrap: nowrap; }
 .tl-day { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.tl-day h1 { font-size: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
-.tl-day .roundbtn { width: 36px; height: 36px; min-height: 36px; }
-.tl-page .tools { display: flex; align-items: center; gap: 8px; }
-.tl-page .tools .pillbtn { min-height: 36px; padding: 6px 12px; font-size: 14px; }
+.tl-day h1 button { font: inherit; color: var(--accent); }
+.tl-day h1 { font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
+.tl-day .roundbtn, .tl-add { width: 36px; height: 36px; min-height: 36px; flex: none; }
+.tl-add .i { width: 20px; height: 20px; }
+.tl-page .tools { display: flex; align-items: center; gap: 6px; flex: none; }
+/* the kind of day as just its icon here, so the header stays one row */
+.tl-page .rbchip { font-size: 0; gap: 0; width: 36px; height: 36px; min-height: 36px; padding: 0; justify-content: center; }
+.tl-page .rbchip svg.g.s { width: 18px; height: 18px; margin: 0; }
 .tl-page .tgrid { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 calc(-1 * max(18px, env(safe-area-inset-right))) 0 calc(-1 * max(18px, env(safe-area-inset-left))); border-radius: 0; background: transparent; box-shadow: none; border-top: 1px solid var(--line); }
 .tl-page .tg-body { flex: 1; min-height: 0; max-height: none; }
+.tl-page .tgrid.one { --hh: 100px; }
 .tl-page .tg-cols { padding: 6px max(10px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 100px) env(safe-area-inset-left); }
 /* On one day, things over a regular-day time sit to its right, so its name stays readable */
 .one .tb.over { --in: 36%; }
