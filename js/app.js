@@ -12,6 +12,7 @@ import { $, download, esc, icon, sheet, toast } from './ui.js';
 import { glyph } from './emoji.js';
 import * as today from './views/today.js';
 import * as calendar from './views/calendar.js';
+import * as timeline from './views/timeline.js';
 import * as tasks from './views/tasks.js';
 import * as lists from './views/lists.js';
 import * as notes from './views/notes.js';
@@ -94,8 +95,8 @@ const ownColors = () => ({ accent: store.settings().accent || null, press: store
 }
 darkMQ.addEventListener('change', () => { if (store.local.get('theme') === 'auto') recolor(() => applyTheme('auto')); });
 
-const VIEWS = { today, calendar, tasks, lists, notes, settings, more };
-const NAMES = { today: 'Today', calendar: 'Calendar', tasks: 'Tasks', lists: 'Lists', notes: 'Notes', settings: 'Settings', more: 'More' };
+const VIEWS = { today, timeline, calendar, tasks, lists, notes, settings, more };
+const NAMES = { today: 'Today', timeline: 'Timeline', calendar: 'Calendar', tasks: 'Tasks', lists: 'Lists', notes: 'Notes', settings: 'Settings', more: 'More' };
 const main = $('#main');
 const open = new Set(store.local.get('folds') || []); // which <details> are open, kept across renders (Today's folds also across visits)
 let route = [], stale = false, focusAfter = null, shownDay = D.iso();
@@ -124,6 +125,7 @@ function placePill(el, animate = true) {
 // which stays in the page hidden, since the keyboard shortcuts still step through its tabs.
 const MENU = [
   ['#/today', 'sun', 'Today', (r) => r[0] === 'today' && r[1] !== 'zmanim'],
+  ['#/timeline', 'clock', 'Timeline', (r) => r[0] === 'timeline'],
   ['#/tasks', 'list-checks', 'Tasks', (r) => r[0] === 'tasks' && r[1] !== 'projects'],
   ['#/calendar', 'calendar', 'Calendar', (r) => r[0] === 'calendar'],
   ['#/tasks/projects', 'folder-kanban', 'Projects', (r) => r[0] === 'tasks' && r[1] === 'projects'],

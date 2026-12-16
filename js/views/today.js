@@ -12,10 +12,8 @@ import * as M from '../model.js';
 import * as S from '../schedule.js';
 import * as sync from '../sync.js';
 import { dayTime } from '../daytime.js';
-import * as R from '../regular.js';
 import { ago } from './settings.js';
 import * as mail from '../mailreview.js';
-import { dayGrid, after as calAfter } from './calendar.js';
 
 export const st = { day: null };
 
@@ -101,14 +99,6 @@ function anytimeCard(day, P, skip) {
   const any = P.anytime.filter((x) => !skip.has(x.id)).map((x) => (x.k === 'task' ? taskRow(x, { showDate: false }) : eventRows(day).split('</li>').find((r) => r.includes(`data-id="${esc(x.id)}"`)) + '</li>')).join('');
   return any ? `<section class="card anytime"><header><h2>${skip.size ? 'Also today' : 'Anytime'}</h2><button class="plain" data-act="quickAdd" data-kind="task" data-date="${day}">Add</button></header><ul class="rows">${any}</ul></section>` : '';
 }
-// Today has two tabs: the day at a glance, and its timeline, where anything with a time can be dragged to a new one.
-const switcher = (on) => `<nav class="seg planswitch" aria-label="Today">${[['', '#/today', 'Today'], ['timeline', '#/today/timeline', 'Timeline']].map(([k, href, n]) => `<a href="${href}" aria-current="${k === on ? 'page' : 'false'}">${n}</a>`).join('')}</nav>`;
-function timelinePage(day, today) {
-  return `<div class="today tl-page">${switcher('timeline')}<header class="bar"><h1>${esc(D.friendly(day, today))}</h1><div class="tools"><button class="plain" data-act="quickAdd" data-kind="event" data-date="${day}">Add</button></div></header>
-    <div class="daynav"><button class="roundbtn" data-act="dayStep" data-n="-1" aria-label="Day before">${icon('left')}</button>${day !== today ? `<button class="pillbtn" data-act="pickToday" data-day="${today}">Back to today</button>` : `<span class="hint">Hold anything and drag it to a new time</span>`}<button class="roundbtn" data-act="dayStep" data-n="1" aria-label="Day after">${icon('right')}</button></div>
-    ${R.types().length ? `<div class="chips">${R.dayChip(day)}</div>` : ''}${dayGrid(day)}</div>`;
-}
-export const after = (main) => { if (main.querySelector('.tl-page')) calAfter(main); };
 
 // Now and next: what is happening (an appointment, a timed task, a focus session, or free time) and the next fixed
 // commitment with a countdown.
@@ -188,7 +178,6 @@ export function render(sub) {
   if (!st.day) st.day = today;
   const day = st.day;
   if (sub === 'zmanim') return zmanimPage(day);
-  if (sub === 'timeline') return timelinePage(day, today);
   const heb = day === today ? J.hebrewNow() : { ...J.day(day), night: false };
   const items = J.day(day).items.filter((x) => x.kind !== 'parsha' && x.kind !== 'candles' && x.kind !== 'ends');
   const parsha = J.parshaFor(day);
@@ -200,7 +189,7 @@ export function render(sub) {
   const P = dayPlan(day, today);
   const top = day === today ? stableTop(today) : [];
   // Tap the day's name or date to jump to any day; the arrows step a day back or forward.
-  return `<div class="today">${switcher('')}<header class="hero"><div class="daypick"><p class="eyebrow">${esc(hello)}</p><h1>${esc(D.weekday(day))} <span class="caret" aria-hidden="true">${icon('right')}</span></h1>
+  return `<div class="today"><header class="hero"><div class="daypick"><p class="eyebrow">${esc(hello)}</p><h1>${esc(D.weekday(day))} <span class="caret" aria-hidden="true">${icon('right')}</span></h1>
       <p class="sub">${esc(D.monthDay(day))} · <span lang="he" dir="rtl">${esc(heb.full)}</span>${heb.night ? ' · after sunset' : ''}</p>
       <input type="date" id="daypick" data-change="pickDate" value="${day}" aria-label="Pick a day"></div>
       <div class="herobtns">${aiReady() ? '<button class="roundbtn spark" data-act="askClaude" aria-label="Ask Claude">✨</button>' : ''}<a class="roundbtn gear" href="#/settings" aria-label="Settings">${icon('settings')}</a></div></header>
