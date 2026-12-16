@@ -11,6 +11,8 @@ const SNAP = 15, HOLD = 350;
 const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 let g = null; // the drag in progress
 let quietUntil = 0; // the tap that ends a drag must not also open the item
+// True while something is being dragged, or its drag just ended (so that tap is not a tap).
+export const busy = () => !!g?.on || Date.now() < quietUntil;
 
 function begin() {
   g.on = true;

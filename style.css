@@ -1159,3 +1159,10 @@ a.ftile:active { transform: scale(.97); }
 .tl-page .tg-cols { padding: 6px max(10px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 100px) env(safe-area-inset-left); }
 /* On one day, things over a regular-day time sit to its right, so its name stays readable */
 .one .tb.over { --in: 36%; }
+/* Timeline, whole day: every hour fits the screen, so things show as one line each; a tap zooms in (2026-12-16) */
+.tl-page.compact .tb { padding: 0 8px; gap: 6px; align-items: center; border-radius: 7px; }
+.tl-page.compact .tb .tx > span { display: none; }
+.tl-page.compact .tb b { font-size: 12px; line-height: 1.15; -webkit-line-clamp: 1; }
+.tl-page.compact .tb .bubble { width: 18px; height: 18px; }
+.tl-page.compact .tg-hours span { font-size: 10px; }
+.tl-out .i { width: 18px; height: 18px; }
