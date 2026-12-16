@@ -74,22 +74,30 @@ function allDayOn(d) {
 }
 function block(it, d, wide) {
   const top = (it.a / 60) * 100, h = ((it.b - it.a) / 60) * 100;
-  const pos = `top:calc(${top.toFixed(3)} * var(--hh) / 100);height:calc(${h.toFixed(3)} * var(--hh) / 100 - 2px);left:calc(${it.lane} * 100% / ${it.lanes});width:calc(100% / ${it.lanes} - 2px)`;
+  const pos = `top:calc(${top.toFixed(3)} * var(--hh) / 100);height:calc(${h.toFixed(3)} * var(--hh) / 100 - 2px);left:calc(var(--in, 0px) + ${it.lane} * (100% - var(--in, 0px)) / ${it.lanes});width:calc((100% - var(--in, 0px)) / ${it.lanes} - 2px)`;
   const when = (a, b) => `${D.time(`${p2(Math.floor(a / 60))}:${p2(a % 60)}`)}${b < 1440 ? ' – ' + D.time(`${p2(Math.floor(b / 60))}:${p2(b % 60)}`) : ''}`;
   if (it.kind === 'event') {
     const e = it.e;
-    return `<button class="tb ${it.b - it.a < 45 ? 'short' : ''}" data-act="openEvent" data-id="${esc(e.id)}" data-day="${d}" ${e.occ ? `data-occ="${e.occ}"` : ''} ${e.time && !e.cont ? `data-move="event" data-a="${it.a}"` : ''} style="${pos};--c:${color(e.color)}">${wide ? `<span class="bubble" aria-hidden="true">${emojiOf({ ...e, k: 'event' })}</span>` : ''}<span class="tx"><b dir="auto">${esc(e.title)}</b><span>${esc(when(it.a, it.b))}${wide && e.loc ? ' · ' + esc(e.loc) : ''}</span></span></button>`;
+    return `<button class="tb ${it.b - it.a < 45 ? 'short' : ''} ${it.over ? 'over' : ''}" data-act="openEvent" data-id="${esc(e.id)}" data-day="${d}" ${e.occ ? `data-occ="${e.occ}"` : ''} ${e.time && !e.cont ? `data-move="event" data-a="${it.a}"` : ''} style="${pos};--c:${color(e.color)}">${wide ? `<span class="bubble" aria-hidden="true">${emojiOf({ ...e, k: 'event' })}</span>` : ''}<span class="tx"><b dir="auto">${esc(e.title)}</b><span>${esc(when(it.a, it.b))}${wide && e.loc ? ' · ' + esc(e.loc) : ''}</span></span></button>`;
   }
   const t = it.t;
-  return `<button class="tb task ${t.done ? 'done' : ''} ${it.b - it.a < 45 ? 'short' : ''}" data-act="editTask" data-id="${esc(t.id)}" data-move="task" data-a="${it.a}" style="${pos};--c:${color(t.color)}">${wide ? `<span class="bubble" aria-hidden="true">${emojiOf(t)}</span>` : ''}<span class="tx"><b dir="auto">${esc(t.title)}</b><span>${esc(when(it.a, it.b))}</span></span></button>`;
+  return `<button class="tb task ${t.done ? 'done' : ''} ${it.b - it.a < 45 ? 'short' : ''} ${it.over ? 'over' : ''}" data-act="editTask" data-id="${esc(t.id)}" data-move="task" data-a="${it.a}" style="${pos};--c:${color(t.color)}">${wide ? `<span class="bubble" aria-hidden="true">${emojiOf(t)}</span>` : ''}<span class="tx"><b dir="auto">${esc(t.title)}</b><span>${esc(when(it.a, it.b))}</span></span></button>`;
 }
-// Your regular day sits behind everything else, across the whole column; tap a time to change it.
+// Where a time of your regular day starts and ends, in minutes (no "until": a quarter hour; past midnight: to midnight).
+const spanOf = (b) => { const a = mins(b.at); return [a, b.end ? (mins(b.end) > a ? mins(b.end) : 1440) : Math.min(1440, a + 15)]; };
+// Your regular day sits behind everything else, across the whole column; tap a time to change it, or hold and drag it.
 function bands(d, wide) {
   return R.on(d).map((b) => {
-    const a = mins(b.at), e = b.end ? (mins(b.end) > a ? mins(b.end) : 1440) : Math.min(1440, a + 15);
+    const [a, e] = spanOf(b);
     const top = (a / 60) * 100, h = ((e - a) / 60) * 100;
-    return `<button class="tb rb ${b.open ? 'open' : ''} ${e - a < 45 ? 'short' : ''} ${e - a < 25 ? 'tiny' : ''}" data-act="editBlock" data-id="${esc(b.id)}" data-day="${d}" style="top:calc(${top.toFixed(3)} * var(--hh) / 100);height:calc(${h.toFixed(3)} * var(--hh) / 100 - 1px)" aria-label="${esc(b.title)}, ${esc(R.range(b))}. Regular day">${wide ? `<span class="bubble" aria-hidden="true">${emojiOf({ ...b, k: 'routine' })}</span>` : ''}<span class="tx"><b dir="auto">${esc(b.title)}</b>${wide ? `<span>${esc(R.range(b))}${b.open ? ' · open for tasks' : ''}</span>` : ''}</span></button>`;
+    return `<button class="tb rb ${b.open ? 'open' : ''} ${e - a < 45 ? 'short' : ''} ${e - a < 25 ? 'tiny' : ''}" data-act="editBlock" data-id="${esc(b.id)}" data-day="${d}" data-move="block" data-a="${a}" style="top:calc(${top.toFixed(3)} * var(--hh) / 100);height:calc(${h.toFixed(3)} * var(--hh) / 100 - 1px)" aria-label="${esc(b.title)}, ${esc(R.range(b))}. Regular day">${wide ? `<span class="bubble" aria-hidden="true">${emojiOf({ ...b, k: 'routine' })}</span>` : ''}<span class="tx"><b dir="auto">${esc(b.title)}</b>${wide ? `<span>${esc(R.range(b))}${b.open ? ' · open for tasks' : ''}</span>` : ''}</span></button>`;
   }).join('');
+}
+// On a single day, anything over a time of your regular day leaves that time's name showing at the left.
+function timed(d, wide) {
+  const items = timedOn(d);
+  if (wide) { const sp = R.on(d).map(spanOf); for (const it of items) it.over = sp.some(([a, e]) => it.a < e && a < it.b); }
+  return items;
 }
 function grid(days, today) {
   const wide = days.length === 1;
@@ -101,7 +109,7 @@ function grid(days, today) {
     ${hasAd ? `<div class="tg-adrow"><span class="tg-adl">all day</span>${ad.join('')}</div>` : ''}
     <div class="tg-body" id="tgbody"><div class="tg-cols"><div class="tg-hours">${HOURS.map((h) => `<span>${h ? hourName(h) : ''}</span>`).join('')}</div>
     ${days.map((d) => `<div class="tg-col ${d === today ? 'now' : ''}">${HOURS.map((h) => `<button class="tg-slot" data-act="quickAdd" data-kind="event" data-date="${d}" data-time="${p2(h)}:00" aria-label="Add at ${hourName(h)} on ${esc(D.shortDay(d))}" tabindex="-1"></button>`).join('')}
-      ${bands(d, wide)}${timedOn(d).map((it) => block(it, d, wide)).join('')}${d === today ? `<i class="tg-now" style="top:calc(${((nowM / 60) * 100).toFixed(2)} * var(--hh) / 100)"></i>` : ''}</div>`).join('')}</div></div></div>`;
+      ${bands(d, wide)}${timed(d, wide).map((it) => block(it, d, wide)).join('')}${d === today ? `<i class="tg-now" style="top:calc(${((nowM / 60) * 100).toFixed(2)} * var(--hh) / 100)"></i>` : ''}</div>`).join('')}</div></div></div>`;
 }
 // One day's hours, for the Today > Timeline tab: the same grid as the calendar's Day view.
 export const dayGrid = (d) => grid([d], D.iso());

@@ -1,9 +1,11 @@
-// Drag things to a new time on the hour grids (Today > Timeline, and the calendar's Week and Day).
+// Drag things to a new time on the hour grids (Today > Timeline, and the calendar's Week and Day). A time of your
+// regular day moves on every day of its kind, and says so.
 // Touch: hold for a moment, then drag; a quick swipe still scrolls. Mouse: just drag. Snaps to 15 minutes and stays on
 // its day. A tap still opens the item, as before.
 import * as store from './store.js';
 import * as D from './dates.js';
 import { toast } from './ui.js';
+import * as R from './regular.js';
 
 const SNAP = 15, HOLD = 350;
 const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
@@ -39,6 +41,13 @@ function save({ el, a, dm }) {
   if (el.dataset.move === 'task') {
     const undo = store.change(() => store.put({ ...rec, time: at }));
     toast(`Moved to ${D.time(at)}`, undo);
+    return;
+  }
+  if (el.dataset.move === 'block') {
+    const e = rec.end && toM(rec.end), end = rec.end ? hhmm(e > toM(rec.at) ? Math.min(1439, e + dm) : (e + dm + 1440) % 1440) : null;
+    const moved = { ...rec, at, end }, kind = R.typeById(rec.type || 'dt-weekday')?.title;
+    const undo = store.change(() => store.put(moved));
+    toast(`${rec.title}: ${R.range(moved)}${kind ? ` on every ${kind}` : ''}`, undo);
     return;
   }
   if (rec.rule) { toast('It repeats: open it to change its time'); return; }
