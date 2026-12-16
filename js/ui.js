@@ -5,6 +5,7 @@ export const color = (c) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : 'var(--accent
 
 const PATHS = {
   today: '<path d="M4 17h16M7.5 17a4.5 4.5 0 0 1 9 0M12 8.5V6M6 11 4.6 9.600M18 11l1.400-1.400M9 20.500h6"/>',
+  timeline: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>',
   calendar: '<rect x="4" y="5.500" width="16" height="14.500" rx="2.500"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4"/>',
   tasks: '<circle cx="12" cy="12" r="8.500"/><path d="m8.500 12.200 2.500 2.500 4.800-5.200"/>',
   lists: '<path d="M9.500 6.500H20M9.500 12H20M9.500 17.500H20M4.500 6.500h.01M4.500 12h.01M4.500 17.500h.01"/>',

@@ -1140,10 +1140,17 @@ a.ftile:active { transform: scale(.97); }
 .tg-col .tb[data-move] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .tg-col .tb.moving { z-index: 6; overflow: visible; box-shadow: 0 10px 24px rgb(0 0 0 / .35); transition: none; }
 .tg-col .tb.moving::after { content: attr(data-to); position: absolute; right: 6px; top: -22px; padding: 1px 8px; border-radius: 999px; background: var(--hl); color: var(--on-hl); font-size: 12px; font-weight: 700; }
-.tl-page .tgrid { margin-top: 8px; }
-/* Timeline: the page fits the screen and only the hours scroll, so the title never slides under ☰ (2026-12-16) */
-.tl-page { display: flex; flex-direction: column; height: max(480px, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 168px)); }
-.tl-page .tgrid { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-bottom: 0; }
+/* Timeline: its own screen, filling it. The header sits beside ☰, the hours run edge to edge and down under the
+   bottom bar, and only the hours scroll, so nothing slides under ☰ (2026-12-16) */
+.tl-page { display: flex; flex-direction: column; height: calc(100dvh - env(safe-area-inset-top) - 64px); margin-bottom: calc(-1 * (env(safe-area-inset-bottom) + 104px)); }
+.tl-page .bar { margin: -54px 0 6px; padding-left: 56px; min-height: 44px; gap: 6px 8px; }
+.tl-day { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.tl-day h1 { font-size: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
+.tl-day .roundbtn { width: 36px; height: 36px; min-height: 36px; }
+.tl-page .tools { display: flex; align-items: center; gap: 8px; }
+.tl-page .tools .pillbtn { min-height: 36px; padding: 6px 12px; font-size: 14px; }
+.tl-page .tgrid { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 calc(-1 * max(18px, env(safe-area-inset-right))) 0 calc(-1 * max(18px, env(safe-area-inset-left))); border-radius: 0; background: transparent; box-shadow: none; border-top: 1px solid var(--line); }
 .tl-page .tg-body { flex: 1; min-height: 0; max-height: none; }
+.tl-page .tg-cols { padding: 6px max(10px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 100px) env(safe-area-inset-left); }
 /* On one day, things over a regular-day time sit to its right, so its name stays readable */
 .one .tb.over { --in: 36%; }

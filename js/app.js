@@ -108,10 +108,10 @@ function readRoute() {
 // The tab bar is built once, so the highlight can slide from tab to tab instead of jumping.
 // The bottom bar (liquid glass): the main places and Settings. Everything else is in the menu (☰, or swipe in from
 // the left edge).
-const TABS = [['today', '#/today', 'Today'], ['tasks', '#/tasks', 'Tasks'], ['calendar', '#/calendar', 'Calendar'], ['notes', '#/notes', 'Notes'], ['settings', '#/settings', 'Settings']];
+const TABS = [['today', '#/today', 'Today'], ['timeline', '#/timeline', 'Timeline'], ['tasks', '#/tasks', 'Tasks'], ['calendar', '#/calendar', 'Calendar'], ['notes', '#/notes', 'Notes'], ['settings', '#/settings', 'Settings']];
 const nav = $('#nav');
 nav.innerHTML = `<span class="pill" aria-hidden="true"></span>` + TABS.map(([v, href, n]) => `<a href="${href}" data-tab="${v}" draggable="false">${icon(v)}<span>${n}</span></a>`).join('');
-const tabOf = (r) => (r[0] === 'today' && r[1] !== 'zmanim' ? 'today' : ['tasks', 'calendar', 'notes', 'settings'].includes(r[0]) ? r[0] : null);
+const tabOf = (r) => (r[0] === 'today' && r[1] !== 'zmanim' ? 'today' : ['timeline', 'tasks', 'calendar', 'notes', 'settings'].includes(r[0]) ? r[0] : null);
 const tabNow = () => tabOf(route);
 const pill = $('.pill', nav);
 function placePill(el, animate = true) {
