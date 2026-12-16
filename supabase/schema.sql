@@ -170,6 +170,18 @@ end $$;
 revoke all on function public.widget_data(text) from public;
 grant execute on function public.widget_data(text) to anon, authenticated;
 
+-- Siri: the "Add a task" shortcut adds tasks through the `shortcut` function with its own key. A key can only add
+-- tasks: it reads nothing back but the task it just made.
+create table if not exists public.shortcut_keys (
+  key_hash text primary key check (key_hash ~ '^[0-9a-f]{64}$'),
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  made timestamptz not null default now()
+);
+alter table public.shortcut_keys enable row level security;
+drop policy if exists "own shortcut key" on public.shortcut_keys;
+create policy "own shortcut key" on public.shortcut_keys for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+grant select, insert, update, delete on public.shortcut_keys to authenticated;
+
 -- Photos and files added to projects: a private folder per person (files/<user id>/...), only theirs to read or change.
 insert into storage.buckets (id, name, public, file_size_limit) values ('files', 'files', false, 26214400)
 on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit;

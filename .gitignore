@@ -4,3 +4,4 @@ mac/build/
 supabase/functions/remind/lib/
 supabase/functions/mac/lib/
 harness/out/
+supabase/functions/shortcut/lib/

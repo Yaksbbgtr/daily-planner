@@ -1,7 +1,7 @@
 // The forms for adding and changing things.
 import * as D from './dates.js';
 import * as store from './store.js';
-import { parse } from './quickadd.js';
+import { parse, taskFrom } from './quickadd.js';
 import { describe, nextAfter } from './recur.js';
 import { day as hebDay } from './jewish.js';
 import { $, esc, icon, sheet, closeSheet, toast, download, color } from './ui.js';
@@ -139,7 +139,7 @@ function build(text, picked, date, at = null) {
   if (kind === 'event') return { kind, rec: { id, k: 'event', made, title: p.title, date: p.date || date || D.iso(), time: p.time, end: p.end || p.defaultEnd || null, rule: p.rule, color: COLORS[0], loc: '', notes: '' } };
   // New tasks go to Apple Reminders when that is switched on (the default list), else stay here.
   const s = store.settings(), rem = s.remOn && s.remDefault ? { src: 'rem', list: s.remDefault, listName: (sync.appleInfo()?.lists || []).find((l) => l.id === s.remDefault)?.title || null } : {};
-  return { kind, rec: { id, k: 'task', made, title: p.title, ...(p.due ? { due: p.due, dueTime: p.dueTime || null } : {}), kind: p.due ? 'due' : p.date || date ? 'day' : 'any', pin: !p.due && !!(p.date || date), date: p.due ? null : p.date || date, time: p.due ? null : p.time, dur: p.dur, rule: rem.src ? null : p.rule, star: p.star, tags: p.tags, notes: '', done: null, ...rem } };
+  return { kind, rec: taskFrom(p, { id, made, date, rem }) };
 }
 function fromClaude(x, date) {
   const id = store.uid(), made = Date.now();

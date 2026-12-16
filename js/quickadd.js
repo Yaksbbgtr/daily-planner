@@ -154,3 +154,20 @@ export function parse(text, today = iso()) {
   if (out.time && !out.end) out.defaultEnd = addMinutes(out.time, out.dur || 60);
   return out;
 }
+
+// A Shortcut's two answers as one line for the parser. The time question's answer is made readable: "3" → "at 3",
+// "330" → "3:30", "1530" → "15:30"; anything else ("3pm", "tomorrow 9am", "noon") goes in as said. Blank or "no"
+// means no time.
+export function withTime(text, time) {
+  let t = String(time || '').trim().replace(/\.$/, '');
+  if (/^(no|none|nope|skip|nothing)$/i.test(t)) t = '';
+  else if (/^\d{1,2}$/.test(t)) t = 'at ' + t;
+  else { const m = t.match(/^(\d{1,2})(\d\d)$/); if (m) t = `${m[1]}:${m[2]}`; }
+  return [String(text || '').trim(), t].filter(Boolean).join(' ');
+}
+
+// A new task from what parse() understood: the one shape the Add box and Siri (the cloud `shortcut` function) both
+// save. date: the day it was added for, if any. rem: where it goes in Apple Reminders, when that is switched on.
+export function taskFrom(p, { id, made, date = null, rem = {} }) {
+  return { id, k: 'task', made, title: p.title, ...(p.due ? { due: p.due, dueTime: p.dueTime || null } : {}), kind: p.due ? 'due' : p.date || date ? 'day' : 'any', pin: !p.due && !!(p.date || date), date: p.due ? null : p.date || date, time: p.due ? null : p.time, dur: p.dur, rule: rem.src ? null : p.rule, star: p.star, tags: p.tags, notes: '', done: null, ...rem };
+}

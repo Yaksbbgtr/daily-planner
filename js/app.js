@@ -2,7 +2,7 @@ import * as D from './dates.js';
 import * as store from './store.js';
 import * as sync from './sync.js';
 import * as J from './jewish.js';
-import { parse } from './quickadd.js';
+import { parse, withTime } from './quickadd.js';
 import * as ai from './ai.js';
 import * as assistant from './assistant.js';
 import * as E from './editors.js';
@@ -390,21 +390,12 @@ function turn(swap, dir) {
 //   #/add?kind=task&text=…&time=3pm   the same, with the answer to a separate "What time?" question
 //   #/task/<id>   that task      #/focus/<id>   focus on it      #/replan   Replan      #/now   Today
 const LINKS = {
-  add: (p, q) => E.quickAdd({ text: [q.get('text') || '', whenText(q.get('time'))].filter(Boolean).join(' '), kind: ['task', 'event', 'note'].includes(q.get('kind')) ? q.get('kind') : null }),
+  add: (p, q) => E.quickAdd({ text: withTime(q.get('text'), q.get('time')), kind: ['task', 'event', 'note'].includes(q.get('kind')) ? q.get('kind') : null }),
   task: (p) => { const t = store.get(p[1]); if (t?.k === 'task') E.editTask(t); },
   focus: (p) => { const t = store.get(p[1]); if (t?.k === 'task' && !t.done) focus.start(t.id); },
   replan: () => replan.open(),
   now: () => {},
 };
-// The answer to a Shortcut's "What time?" question, made readable to the Add box: "3" → "at 3", "330" → "3:30",
-// "1530" → "15:30"; anything else ("3pm", "tomorrow 9am", "noon") goes in as typed. Blank means no time.
-function whenText(t) {
-  t = String(t || '').trim().replace(/\.$/, '');
-  if (!t || /^(no|none|nope|skip|nothing)$/i.test(t)) return '';
-  if (/^\d{1,2}$/.test(t)) return 'at ' + t;
-  const m = t.match(/^(\d{1,2})(\d\d)$/);
-  return m ? `${m[1]}:${m[2]}` : t;
-}
 function deepLink() {
   const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?');
   const p = path.split('/').map((x) => { try { return decodeURIComponent(x); } catch { return ''; } });
@@ -666,6 +657,21 @@ const ACT = {
       setup: (f) => { $('[data-copy]', f).onclick = async (e) => { try { await navigator.clipboard.writeText(code); e.target.textContent = 'Copied'; } catch { $('#mailscript').select(); } }; },
     });
     store.setSettings({ mailOn: store.settings().mailOn || Date.now() });
+  },
+  // Siri adds tasks without opening the app: the shortcut asks for this key once, when it is added.
+  siriSetup: async (el) => {
+    el.disabled = true;
+    let key;
+    try { key = await sync.makeShortcutKey(); } catch (e) { toast(e.message); return; } finally { el.disabled = false; }
+    sheet('Siri', `<ol class="steps-how">
+      <li><button type="button" class="primary" data-copy>Copy your Siri key</button></li>
+      <li><a class="plain" href="shortcuts/Add-a-task-Siri.shortcut" download="Add a task.shortcut">Get the “Add a task” shortcut</a>, tap <b>Add Shortcut</b>, and paste the key when it asks. If you already have an “Add a task” shortcut, delete the old one first: its key no longer works.</li>
+      <li>Say <b>“Hey Siri, add a task”</b>. Siri asks what, then a time (say “3pm”, “tomorrow 9am”, or “no”), and says what it saved.</li></ol>
+      <p class="hint">The key can only add tasks. Tasks go to Apple Reminders when that is on, as in Add.</p>
+      <textarea id="sirikey" readonly rows="2" aria-label="Siri key">${esc(key)}</textarea>`, {
+      setup: (f) => { $('[data-copy]', f).onclick = async (e) => { try { await navigator.clipboard.writeText(key); e.target.textContent = 'Copied'; } catch { $('#sirikey').select(); } }; },
+    });
+    store.setSettings({ siriOn: store.settings().siriOn || Date.now() });
   },
   widgetSetup: async (el) => {
     el.disabled = true;

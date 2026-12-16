@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import * as D from '../js/dates.js';
 import * as R from '../js/recur.js';
-import { parse } from '../js/quickadd.js';
+import { parse, withTime, taskFrom } from '../js/quickadd.js';
 import { merge, same } from '../js/merge.js';
 
 vm.runInThisContext(fs.readFileSync(new URL('../vendor/hebcal.js', import.meta.url), 'utf8') + ';globalThis.hebcal=hebcal;');
@@ -279,4 +279,18 @@ test('quick add reads misspelled day names', () => {
   assert.equal(p('Meet on satruday').date, '2026-12-19');
   assert.equal(p('Happy birthday party').title, 'Happy birthday party');
   assert.equal(p('Weekdays standup').rule, null);
+});
+
+test('Siri and Shortcut answers become the same task the Add box makes', () => {
+  assert.equal(withTime('Call mom', '3'), 'Call mom at 3');
+  assert.equal(withTime('Call mom', '1530'), 'Call mom 15:30');
+  assert.equal(withTime('Call mom', 'No.'), 'Call mom');
+  assert.equal(withTime(' Call mom ', ''), 'Call mom');
+  assert.equal(withTime('Call mom', 'tomorrow 9am'), 'Call mom tomorrow 9am');
+  const t = taskFrom(parse(withTime('Call mom', 'tomorrow 3pm'), '2026-12-16'), { id: 'x', made: 1 });
+  assert.deepEqual([t.k, t.title, t.kind, t.pin, t.date, t.time, t.done], ['task', 'Call mom', 'day', true, '2026-12-17', '15:00', null]);
+  const due = taskFrom(parse('Essay by Friday', '2026-12-16'), { id: 'y', made: 1 });
+  assert.deepEqual([due.kind, due.due, due.date, due.pin], ['due', '2026-12-18', null, false]);
+  const rem = taskFrom(parse('Gym every Monday', '2026-12-16'), { id: 'z', made: 1, rem: { src: 'rem', list: 'L', listName: 'Tasks' } });
+  assert.deepEqual([rem.src, rem.list, rem.rule], ['rem', 'L', null], 'Apple Reminders keeps its own repeats');
 });

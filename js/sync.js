@@ -131,6 +131,11 @@ async function makeKey(table, many = false) {
 export const makeMacKey = () => makeKey('feed_keys');
 export const makeMailKey = () => makeKey('mail_keys', true);
 export const makeWidgetKey = () => makeKey('widget_keys', true);
+// One Siri key at a time: a new one replaces the old, so a lost or shared shortcut can be shut off by setting up again.
+export async function makeShortcutKey() {
+  check(await sb.from('shortcut_keys').delete().eq('user_id', state.user.id));
+  return makeKey('shortcut_keys', true);
+}
 export const apple = () => local.get('apple');
 export const appleInfo = () => local.get('appleInfo');
 // How fresh Apple data is: the Mac's last check-in, or the last calendar change for older helpers.
