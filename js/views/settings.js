@@ -157,7 +157,7 @@ function shortcutsCard(s, on) {
   const base = location.origin + location.pathname;
   const links = [['Add something (asks what)', '#/add'], ['Add, filled in', '#/add?text=Call%20mom%20tomorrow%206pm'], ['Add a task with a time', '#/add?kind=task&text=Call%20mom&time=6pm'], ['Replan the rest of today', '#/replan'], ['Open Today', '#/now']];
   return `<section class="card"><header><h2>Shortcuts and Siri</h2></header><div class="pad">
-    <p><b>Hey Siri, add a task</b>: Siri asks “What task?”, then “What time?” (say 3pm, or no), saves it and tells you, without opening the app. ${s.siriOn ? 'It is set up. Setting it up again makes a new key and the old shortcut stops working (do that if a phone is lost or the shortcut was shared).' : ''}</p>
+    <p><b>Hey Siri, planner task</b>: Siri asks “What task?”, then “What time?” (say 3pm, or no), saves it and tells you, without opening the app. ${s.siriOn ? 'It is set up. Setting it up again makes a new key and the old shortcut stops working (do that if a phone is lost or the shortcut was shared).' : ''}</p>
     ${on ? `<button class="plain" data-act="siriSetup">${s.siriOn ? 'Set up Siri again' : 'Set up Siri'}</button>` : '<p class="hint">Sign in with Google first (Account and sync).</p>'}
     <p class="hint">Or <a href="shortcuts/Add-a-task.shortcut" download="Add a task.shortcut">a shortcut that opens the Add box</a> filled in instead, so you can check it before saving.</p>
     <p>In the Shortcuts app, make a shortcut with <b>Open URLs</b> and one of these. Name it (say, “Plan my day”) and Siri runs it. Nothing is saved without you tapping Add or Apply.</p>

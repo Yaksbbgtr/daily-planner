@@ -665,8 +665,8 @@ const ACT = {
     try { key = await sync.makeShortcutKey(); } catch (e) { toast(e.message); return; } finally { el.disabled = false; }
     sheet('Siri', `<ol class="steps-how">
       <li><button type="button" class="primary" data-copy>Copy your Siri key</button></li>
-      <li><a class="plain" href="shortcuts/Add-a-task-Siri.shortcut" download="Add a task.shortcut">Get the “Add a task” shortcut</a>, tap <b>Add Shortcut</b>, and paste the key when it asks. If you already have an “Add a task” shortcut, delete the old one first: its key no longer works.</li>
-      <li>Say <b>“Hey Siri, add a task”</b>. Siri asks what, then a time (say “3pm”, “tomorrow 9am”, or “no”), and says what it saved.</li></ol>
+      <li><a class="plain" href="shortcuts/Add-a-task-Siri.shortcut" download="Planner task.shortcut">Get the “Planner task” shortcut</a>, tap <b>Add Shortcut</b>, and paste the key when it asks. If you already have one, delete the old one first: its key no longer works.</li>
+      <li>Say <b>“Hey Siri, planner task”</b>. (Not “add a task”: Siri keeps that for Apple Reminders.) Siri asks what, then a time (say “3pm”, “tomorrow 9am”, or “no”), and says what it saved.</li></ol>
       <p class="hint">The key can only add tasks. Tasks go to Apple Reminders when that is on, as in Add.</p>
       <textarea id="sirikey" readonly rows="2" aria-label="Siri key">${esc(key)}</textarea>`, {
       setup: (f) => { $('[data-copy]', f).onclick = async (e) => { try { await navigator.clipboard.writeText(key); e.target.textContent = 'Copied'; } catch { $('#sirikey').select(); } }; },
