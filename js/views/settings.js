@@ -159,7 +159,7 @@ function shortcutsCard(s, on) {
   return `<section class="card"><header><h2>Shortcuts and Siri</h2></header><div class="pad">
     <p><b>Hey Siri, planner task</b>: Siri asks “What task?”, then “What time?” (say 3pm, or no), saves it and tells you, without opening the app. ${s.siriOn ? 'It is set up. Setting it up again makes a new key and the old shortcut stops working (do that if a phone is lost or the shortcut was shared).' : ''}</p>
     ${on ? `<button class="plain" data-act="siriSetup">${s.siriOn ? 'Set up Siri again' : 'Set up Siri'}</button>` : '<p class="hint">Sign in with Google first (Account and sync).</p>'}
-    <p class="hint">Or <a href="shortcuts/Add-a-task.shortcut" target="_blank" rel="noopener">a shortcut that opens the Add box</a> filled in instead, so you can check it before saving.</p>
+    <p class="hint">Or <a href="shortcuts/Add-a-task.shortcut" download="Add a task.shortcut" target="_blank" rel="noopener">a shortcut that opens the Add box</a> filled in instead, so you can check it before saving.</p>
     <p>In the Shortcuts app, make a shortcut with <b>Open URLs</b> and one of these. Name it (say, “Plan my day”) and Siri runs it. Nothing is saved without you tapping Add or Apply.</p>
     <ul class="links col">${links.map(([n, h]) => `<li><span>${esc(n)}</span> <button class="plain" data-copylink="${esc(base + h)}">Copy link</button></li>`).join('')}</ul>
     <p class="hint">Use a Text action with “Ask Each Time” and the add link to dictate: <code>${esc(base)}#/add?text=</code> then the text, and add <code>&amp;time=</code> with a second Ask for Input for a time. A task’s own link (#/task/… and #/focus/…) opens it or starts focus on it; the phone widget uses these.</p></div></section>`;
