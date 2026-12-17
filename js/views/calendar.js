@@ -78,10 +78,10 @@ function block(it, d, wide) {
   const when = (a, b) => `${D.time(`${p2(Math.floor(a / 60))}:${p2(a % 60)}`)}${b < 1440 ? ' – ' + D.time(`${p2(Math.floor(b / 60))}:${p2(b % 60)}`) : ''}`;
   if (it.kind === 'event') {
     const e = it.e;
-    return `<button class="tb ${it.b - it.a < 45 ? 'short' : ''} ${it.over ? 'over' : ''}" data-act="openEvent" data-id="${esc(e.id)}" data-day="${d}" ${e.occ ? `data-occ="${e.occ}"` : ''} ${e.time && !e.cont ? `data-move="event" data-a="${it.a}"` : ''} style="${pos};--c:${color(e.color)}">${wide ? `<span class="bubble" aria-hidden="true">${emojiOf({ ...e, k: 'event' })}</span>` : ''}<span class="tx"><b dir="auto">${esc(e.title)}</b><span>${esc(when(it.a, it.b))}${wide && e.loc ? ' · ' + esc(e.loc) : ''}</span></span></button>`;
+    return `<button class="tb ${it.b - it.a < 45 ? 'short' : ''} ${it.over ? 'over' : ''}" data-act="openEvent" data-id="${esc(e.id)}" data-day="${d}" ${e.occ ? `data-occ="${e.occ}"` : ''} data-b="${it.b}" ${e.time && !e.cont ? `data-move="event" data-a="${it.a}"` : `data-a="${it.a}"`} style="${pos};--c:${color(e.color)}">${wide ? `<span class="bubble" aria-hidden="true">${emojiOf({ ...e, k: 'event' })}</span>` : ''}<span class="tx"><b dir="auto">${esc(e.title)}</b><span>${esc(when(it.a, it.b))}${wide && e.loc ? ' · ' + esc(e.loc) : ''}</span></span></button>`;
   }
   const t = it.t;
-  return `<button class="tb task ${t.done ? 'done' : ''} ${it.b - it.a < 45 ? 'short' : ''} ${it.over ? 'over' : ''}" data-act="editTask" data-id="${esc(t.id)}" data-move="task" data-a="${it.a}" style="${pos};--c:${color(t.color)}">${wide ? `<span class="bubble" aria-hidden="true">${emojiOf(t)}</span>` : ''}<span class="tx"><b dir="auto">${esc(t.title)}</b><span>${esc(when(it.a, it.b))}</span></span></button>`;
+  return `<button class="tb task ${t.done ? 'done' : ''} ${it.b - it.a < 45 ? 'short' : ''} ${it.over ? 'over' : ''}" data-act="editTask" data-id="${esc(t.id)}" data-move="task" data-a="${it.a}" data-b="${it.b}" style="${pos};--c:${color(t.color)}">${wide ? `<span class="bubble" aria-hidden="true">${emojiOf(t)}</span>` : ''}<span class="tx"><b dir="auto">${esc(t.title)}</b><span>${esc(when(it.a, it.b))}</span></span></button>`;
 }
 // Where a time of your regular day starts and ends, in minutes (no "until": a quarter hour; past midnight: to midnight).
 const spanOf = (b) => { const a = mins(b.at); return [a, b.end ? (mins(b.end) > a ? mins(b.end) : 1440) : Math.min(1440, a + 15)]; };
@@ -90,7 +90,7 @@ function bands(d, wide) {
   return R.on(d).map((b) => {
     const [a, e] = spanOf(b);
     const top = (a / 60) * 100, h = ((e - a) / 60) * 100;
-    return `<button class="tb rb ${b.open ? 'open' : ''} ${e - a < 45 ? 'short' : ''} ${e - a < 25 ? 'tiny' : ''}" data-act="editBlock" data-id="${esc(b.id)}" data-day="${d}" data-move="block" data-a="${a}" style="top:calc(${top.toFixed(3)} * var(--hh) / 100);height:calc(${h.toFixed(3)} * var(--hh) / 100 - 1px)" aria-label="${esc(b.title)}, ${esc(R.range(b))}. Regular day">${wide ? `<span class="bubble" aria-hidden="true">${emojiOf({ ...b, k: 'routine' })}</span>` : ''}<span class="tx"><b dir="auto">${esc(b.title)}</b>${wide ? `<span>${esc(R.range(b))}${b.open ? ' · open for tasks' : ''}</span>` : ''}</span></button>`;
+    return `<button class="tb rb ${b.open ? 'open' : ''} ${e - a < 45 ? 'short' : ''} ${e - a < 25 ? 'tiny' : ''}" data-act="editBlock" data-id="${esc(b.id)}" data-day="${d}" data-move="block" data-a="${a}" data-b="${e}" style="top:calc(${top.toFixed(3)} * var(--hh) / 100);height:calc(${h.toFixed(3)} * var(--hh) / 100 - 1px)" aria-label="${esc(b.title)}, ${esc(R.range(b))}. Regular day">${wide ? `<span class="bubble" aria-hidden="true">${emojiOf({ ...b, k: 'routine' })}</span>` : ''}<span class="tx"><b dir="auto">${esc(b.title)}</b>${wide ? `<span>${esc(R.range(b))}${b.open ? ' · open for tasks' : ''}</span>` : ''}</span></button>`;
   }).join('');
 }
 // On a single day, anything over a time of your regular day leaves that time's name showing at the left.

@@ -1170,5 +1170,15 @@ a.ftile:active { transform: scale(.97); }
 .tl-page .tg-col .tb[data-fit="1"] b { font-size: 11.5px; }
 .tl-page .tg-col .tb[data-fit="2"] b { font-size: 13.5px; }
 .tl-page .tg-col .tb[data-fit="2"] .bubble { width: 20px; height: 20px; }
-.tl-page.compact .tg-hours span { font-size: 10px; }
-.tl-out .i { width: 18px; height: 18px; }
+/* Timeline's list: the times and the main things of the day. Holding one opens the hours to drag it (2026-12-17) */
+.tl-page.listing .tgrid, .tl-page:not(.listing) .tl-list { display: none; }
+.tl-view .i { width: 19px; height: 19px; }
+.tl-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 8px; padding: 6px 0 calc(env(safe-area-inset-bottom) + 100px); }
+.tl-list .tb { position: relative; flex: none; width: 100%; min-height: 58px; display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 12px; border-radius: 14px; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.tl-list .tb .bubble { width: 34px; height: 34px; flex: none; }
+.tl-list .tb b { font-size: 16px; -webkit-line-clamp: 2; }
+.tl-list .tb .tl-t { flex: none; width: 66px; display: flex; flex-direction: column; gap: 1px; font-variant-numeric: tabular-nums; }
+.tl-list .tb .tl-t b { font-size: 14px; font-weight: 700; color: var(--ink); -webkit-line-clamp: 1; }
+.tl-list .tb .tl-t span { font-size: 12px; color: var(--soft); }
+.tl-list .tb.now { box-shadow: inset 0 0 0 2px var(--accent); }
+.tl-list .empty { margin: 24px 4px; }

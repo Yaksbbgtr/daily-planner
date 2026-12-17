@@ -35,6 +35,13 @@ function end(apply) {
   delete x.el.dataset.to;
   quietUntil = Date.now() + 400;
   if (apply && x.dm) save(x);
+  document.dispatchEvent(new CustomEvent('dragtime:end'));
+}
+// Start dragging el right away, for a press that began somewhere else (the Timeline's list hands its item over).
+export function startDrag(el, e) {
+  const hh = parseFloat(getComputedStyle(el.closest('.tgrid')).getPropertyValue('--hh')) || 56;
+  g = { el, id: e.pointerId, y: e.clientY, x: e.clientX, a: +el.dataset.a, dm: 0, hh, on: false, touch: true };
+  begin();
 }
 function save({ el, a, dm }) {
   const rec = store.get(el.dataset.id);
