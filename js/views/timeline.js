@@ -58,12 +58,28 @@ function showHours(p, on) {
   p.grid.style.setProperty('--hh', BIG + 'px');
   fit(p.col);
 }
+// Opening and closing move, not jump: the hours unfold from where you pressed (y, px from the top of the screen),
+// and the list settles back in when they close. Skipped for Reduce Motion.
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function unfold(p, y) {
+  if (calm() || !p.body.animate) return;
+  const top = p.body.getBoundingClientRect().top;
+  p.body.style.transformOrigin = `50% ${Math.max(0, y - top)}px`;
+  p.body.animate([{ transform: 'scaleY(.3)', opacity: 0 }, { transform: 'scaleY(1)', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(.2, .9, .25, 1)' });
+}
+function settle(list) {
+  if (calm() || !list.animate) return;
+  list.animate([{ transform: 'scaleY(1.12)', opacity: 0 }, { transform: 'scaleY(1)', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2, .9, .25, 1)' });
+}
+let closing = false; // the list is coming back after a drag: settle it in once it is drawn
 
 export function after(main) {
   const p = parts(main);
   if (!p) return;
   fillList(p, st.day || D.iso());
   showHours(p, z.hours);
+  if (closing && !z.hours) settle(p.list);
+  closing = false;
   if (z.hours) {
     if (z.y === null) z.y = p.col.offsetTop + Math.max(0, new Date().getHours() - 2) * BIG;
     p.body.scrollTop = z.y;
@@ -81,7 +97,7 @@ document.addEventListener('click', (e) => {
   const v = p.page.querySelector('.tl-view');
   v.innerHTML = icon(z.hours ? 'lists' : 'timeline');
   v.setAttribute('aria-label', z.hours ? 'Show the list' : 'Show the hours');
-  if (z.hours) p.body.scrollTop = z.y ?? p.col.offsetTop + Math.max(0, new Date().getHours() - 2) * BIG;
+  if (z.hours) { p.body.scrollTop = z.y ?? p.col.offsetTop + Math.max(0, new Date().getHours() - 2) * BIG; unfold(p, p.body.getBoundingClientRect().top); } else settle(p.list);
 });
 
 // Hold a row in the list (or press and move it with a mouse): the hours open with that thing under the pointer, and
@@ -100,6 +116,7 @@ function handOver() {
   showHours(p, true);
   // Put the block's top where the finger is, so it moves from there.
   p.body.scrollTop = p.body.scrollTop + block.getBoundingClientRect().top - x.y + 16;
+  unfold(p, x.y);
   startDrag(block, { pointerId: x.id, clientX: x.x, clientY: x.y });
 }
 document.addEventListener('pointerdown', (e) => {
@@ -123,6 +140,11 @@ document.addEventListener('contextmenu', (e) => { if (e.target.closest?.('.tl-li
 document.addEventListener('dragtime:end', () => {
   if (!opened) return;
   opened = false;
-  const p = parts(document);
-  if (p && !z.hours) showHours(p, false);
+  closing = true; // a move redraws the page, and after() settles the list in; otherwise do it here
+  setTimeout(() => {
+    if (!closing) return;
+    closing = false;
+    const p = parts(document);
+    if (p && !z.hours) { showHours(p, false); settle(p.list); }
+  });
 });
