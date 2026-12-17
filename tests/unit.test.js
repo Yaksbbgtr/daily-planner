@@ -294,3 +294,16 @@ test('Siri and Shortcut answers become the same task the Add box makes', () => {
   const rem = taskFrom(parse('Gym every Monday', '2026-12-16'), { id: 'z', made: 1, rem: { src: 'rem', list: 'L', listName: 'Tasks' } });
   assert.deepEqual([rem.src, rem.list, rem.rule], ['rem', 'L', null], 'Apple Reminders keeps its own repeats');
 });
+
+test('a regular-day time moved on the Timeline moves on that date only', async () => {
+  const RG = await import('../js/regular.js');
+  const day = D.iso(), next = D.addDays(day, 7);
+  store.put({ id: 'rb-test', k: 'rblock', made: 1, title: 'Shower', at: '07:00', end: '07:15', type: RG.typeOf(day).id });
+  store.put(RG.moveOn(store.get('rb-test'), day, '07:30', '07:45'));
+  assert.deepEqual(RG.on(day).find((b) => b.id === 'rb-test') && [RG.on(day).find((b) => b.id === 'rb-test').at, RG.on(day).find((b) => b.id === 'rb-test').end], ['07:30', '07:45']);
+  assert.equal(RG.on(next).find((b) => b.id === 'rb-test').at, '07:00');
+  assert.equal(store.get('rb-test').at, '07:00');
+  store.put(RG.moveOn(store.get('rb-test'), day, '07:00', '07:15')); // back to its usual time: no change kept
+  assert.equal(store.get('rb-test').moved, undefined);
+  store.remove('rb-test');
+});

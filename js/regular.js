@@ -45,7 +45,15 @@ export const all = () => store.all('rblock').sort((a, b) => a.at.localeCompare(b
 // Times saved before there were kinds of day belong to Weekday.
 const typeOfBlock = (b) => (typeById(b.type || FIRST) ? b.type || FIRST : null);
 export const blocksOf = (tid) => all().filter((b) => typeOfBlock(b) === tid);
-export const on = (day) => { const t = typeOf(day); return t ? blocksOf(t.id) : []; };
+// A time moved on the Timeline moves on that date only: its block keeps { moved: { date: { at, end } } }.
+export const on = (day) => { const t = typeOf(day); return t ? blocksOf(t.id).map((b) => (b.moved?.[day] ? { ...b, ...b.moved[day] } : b)).sort((a, b) => a.at.localeCompare(b.at)) : []; };
+// The block with its time on one date set to at–end (back to its usual time drops the change); old dates are let go.
+export function moveOn(b, day, at, end) {
+  const keep = Object.entries(b.moved || {}).filter(([d]) => d !== day && d >= D.addDays(D.iso(), -7));
+  if (at !== b.at || end !== b.end) keep.push([day, { at, end }]);
+  const { moved, ...rest } = b;
+  return keep.length ? { ...rest, moved: Object.fromEntries(keep) } : rest;
+}
 export const range = (b) => (b.end ? `${D.time(b.at)} – ${D.time(b.end)}` : D.time(b.at));
 export function daysText(days = []) {
   const k = [...days].sort().join('');

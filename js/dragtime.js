@@ -1,5 +1,5 @@
 // Drag things to a new time on the hour grids (Today > Timeline, and the calendar's Week and Day). A time of your
-// regular day moves on every day of its kind, and says so.
+// regular day, or one date of a repeating event, moves on that day only.
 // Touch: hold for a moment, then drag; a quick swipe still scrolls. Mouse: just drag. Snaps to 5 minutes and stays on
 // its day. A tap still opens the item, as before.
 import * as store from './store.js';
@@ -52,15 +52,26 @@ function save({ el, a, dm }) {
     toast(`Moved to ${D.time(at)}`, undo);
     return;
   }
+  // Only that day changes: a time of your regular day moves on this date only, and so does one date of a repeat.
   if (el.dataset.move === 'block') {
-    const e = rec.end && toM(rec.end), end = rec.end ? hhmm(e > toM(rec.at) ? Math.min(1439, e + dm) : (e + dm + 1440) % 1440) : null;
-    const moved = { ...rec, at, end }, kind = R.typeById(rec.type || 'dt-weekday')?.title;
-    const undo = store.change(() => store.put(moved));
-    toast(`${rec.title}: ${R.range(moved)}${kind ? ` on every ${kind}` : ''}`, undo);
+    const day = el.dataset.day, cur = R.on(day).find((b) => b.id === rec.id) || rec;
+    const e = cur.end && toM(cur.end), end = cur.end ? hhmm(e > toM(cur.at) ? Math.min(1439, e + dm) : (e + dm + 1440) % 1440) : null;
+    const undo = store.change(() => store.put(R.moveOn(rec, day, at, end)));
+    toast(`${rec.title}: ${R.range({ at, end })}, ${D.friendly(day)} only`, undo);
     return;
   }
-  if (rec.rule) { toast('It repeats: open it to change its time'); return; }
   const end = rec.end ? hhmm(Math.min(1439, toM(rec.end) + dm)) : null;
+  if (rec.rule) {
+    const occ = el.dataset.occ || el.dataset.day;
+    if (rec.endDate && rec.endDate !== rec.date) { toast('It repeats over several days: open it to change its time'); return; }
+    const undo = store.change(() => {
+      store.put({ ...rec, rule: { ...rec.rule, ex: [...(rec.rule.ex || []), occ] } });
+      const { ext, ...copy } = rec; // a copy of its own, not linked to anything outside
+      store.put({ ...copy, id: store.uid(), made: Date.now(), rule: null, date: occ, endDate: null, time: at, end });
+    });
+    toast(`Moved to ${D.time(at)}, ${D.friendly(occ)} only`, undo);
+    return;
+  }
   const undo = store.change(() => store.put({ ...rec, time: at, ...(end ? { end } : {}) }));
   toast(`Moved to ${D.time(at)}`, undo);
 }
