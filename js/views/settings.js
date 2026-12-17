@@ -48,6 +48,15 @@ export function render(sub) {
     widget: () => `<section class="card"><header><h2>Phone widget</h2></header><div class="pad"><p>${s.widgetOn ? 'Your widget is set up. Making a new one gives that widget its own key; the old ones keep working.' : 'See today\'s schedule and tasks on your iPhone Home Screen or Lock Screen. It uses the free Scriptable app. Do this on your phone.'}</p>
     ${on ? `<button class="plain" data-act="widgetSetup">${s.widgetOn ? 'Set up another widget' : 'Set up the widget'}</button>` : '<p class="hint">Sign in with Google first (Account and sync).</p>'}</div></section>`,
     claude: () => `<section class="card"><header><h2>Claude</h2></header><div class="pad"><p>${on ? 'In <b>Add</b>, type everything on your mind, like “call mom, essay due Friday, gym tomorrow 7am”, then tap <b>✨ Ask Claude</b>. It turns it into separate tasks and events.' : 'Sign in first. Then Claude can turn a typed sentence into tasks and events.'}</p>${on ? '<div class="links"><button class="plain" data-act="aiCheck">Check Claude</button></div>' : ''}</div></section>`,
+    appearance: () => `  <section class="card"><header><h2>Colors</h2></header><div class="pad">
+    <fieldset class="mode"><legend>Appearance</legend><div class="seg wide three" role="radiogroup" aria-label="Appearance">${[['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']].map(([v, n]) => `<label><input type="radio" name="theme" value="${v}" data-change="theme" ${themePick() === v ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div>
+    <p class="hint">Auto (recommended) matches your phone or Mac, so it changes when they do.</p></fieldset>
+    ${colorRow('accent', 'Accent color', ACCENTS, s.accent)}
+    <p class="hint">Icons, links and text buttons.</p>
+    ${colorRow('press', 'Button highlight', ACCENTS, s.press)}
+    <p class="hint">Filled buttons and whatever is selected: the current tab, menu item and choices. Default follows the accent color. Colors too dark or too light for the screen are lightened or darkened so they stay visible.</p>
+    ${s.accent || s.press ? '<button class="plain" data-act="resetColors">Use the default colors</button>' : ''}</div></section>`,
+    regular: () => regular.card(),
     shortcuts: () => `${shortcutsCard(s, on)}`,
     backup: () => `<section class="card"><header><h2>Backup</h2></header><div class="pad"><p>Everything in Daily Planner as one file. Restoring adds to what is here and keeps the newest version of each thing.</p><div class="links"><button class="plain" data-act="backup">Download backup</button><label class="plain filebtn">Restore backup<input type="file" accept=".json,application/json" data-change="restore"></label></div></div></section>`,
     about: () => `<section class="card"><header><h2>App</h2></header><div class="pad"><p class="hint">Version ${esc(document.querySelector('meta[name=app-version]')?.content || '')}</p><div class="links"><button class="plain" data-act="forceUpdate">Get the latest version</button></div></div></section>`,
@@ -58,15 +67,6 @@ export function render(sub) {
   }
   // The things changed most, right here; everything set up once, a tap away in the list below.
   return `<header class="bar"><div class="crumb"><a class="roundbtn" href="#/today" aria-label="Back to Today">${icon('left')}</a><h1>Settings</h1></div></header><div class="narrow">
-  <section class="card"><header><h2>Colors</h2></header><div class="pad">
-    <fieldset class="mode"><legend>Appearance</legend><div class="seg wide three" role="radiogroup" aria-label="Appearance">${[['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']].map(([v, n]) => `<label><input type="radio" name="theme" value="${v}" data-change="theme" ${themePick() === v ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div>
-    <p class="hint">Auto (recommended) matches your phone or Mac, so it changes when they do.</p></fieldset>
-    ${colorRow('accent', 'Accent color', ACCENTS, s.accent)}
-    <p class="hint">Icons, links and text buttons.</p>
-    ${colorRow('press', 'Button highlight', ACCENTS, s.press)}
-    <p class="hint">Filled buttons and whatever is selected: the current tab, menu item and choices. Default follows the accent color. Colors too dark or too light for the screen are lightened or darkened so they stay visible.</p>
-    ${s.accent || s.press ? '<button class="plain" data-act="resetColors">Use the default colors</button>' : ''}</div></section>
-  ${regular.card()}
   ${reminders(s, on, false)}
   <section class="card"><header><h2>Jewish calendar</h2></header><div class="pad">
     <label>Location <select data-change="city">${opt('', 'Not set', s.loc ? 'x' : '')}${custom ? opt('keep', esc(s.loc.name), 'keep') : ''}${CITIES.map((c) => opt(c, c, s.loc?.name)).join('')}</select></label>
@@ -80,6 +80,8 @@ export function render(sub) {
 
 // Set up once and rarely touched: each on a page of its own.
 const MORE = [
+  ['appearance', 'Appearance', 'palette', () => ({ light: 'Light', dark: 'Dark', auto: 'Auto' })[themePick()]],
+  ['regular', 'Regular day', 'sun', () => `${regular.types().length} kinds of day`],
   ['account', 'Account and sync', 'user', (s, on) => (on ? sync.state.user.email : 'Not signed in')],
   ['reminders', 'More reminders', 'bell', () => 'Tefillin and more'],
   ['apple', 'Apple Calendar and Reminders', 'calendar', (s) => (s.remOn ? 'Reminders on' : '')],
