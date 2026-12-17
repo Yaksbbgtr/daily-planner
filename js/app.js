@@ -27,6 +27,7 @@ import * as regular from './regular.js';
 import * as files from './files.js';
 import * as notify from './notify.js';
 import './dragtime.js';
+import './timeactions.js';
 
 // Colors, applied before anything draws: Light, Dark or Auto (follows the system), plus an accent color of your own
 // (Settings > Colors). A copy on this device avoids a flash of the default.

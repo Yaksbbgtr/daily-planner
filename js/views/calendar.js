@@ -2,7 +2,7 @@ import * as D from '../dates.js';
 import * as J from '../jewish.js';
 import { eventsOn, tasksDue, taskSort } from '../agenda.js';
 import * as store from '../store.js';
-import { emojiOf } from '../emoji.js';
+import { emojiOf, glyph } from '../emoji.js';
 import { taskRow } from '../editors.js';
 import { color, esc, icon } from '../ui.js';
 import { eventRows, jewishChips } from './today.js';
@@ -58,14 +58,22 @@ function timedOn(d) {
     out.push({ kind: 'event', a, b: Math.min(1440, Math.max(b > a ? b : 1440, a + 20)), e });
   }
   for (const t of store.all('task')) if (t.date === d && t.time) { const a = mins(t.time); out.push({ kind: 'task', a, b: Math.max(a + (t.dur || 30), a + 20), t }); }
+  return lanes(out);
+}
+// Side by side when they overlap: each group of overlapping things ({ a, b } in minutes) shares the width, so every
+// one of them can be seen, tapped and moved on its own.
+function lanes(out) {
   out.sort((x, y) => x.a - y.a || y.b - x.b);
-  // Side by side when they overlap: each group of overlapping things shares the width.
   let group = [], end = -1;
-  const close = () => { const lanes = []; for (const it of group) { let i = lanes.findIndex((l) => l <= it.a); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = it.b; it.lane = i; } group.forEach((it) => { it.lanes = lanes.length; }); group = []; };
+  const close = () => { const ls = []; for (const it of group) { let i = ls.findIndex((l) => l <= it.a); if (i < 0) { i = ls.length; ls.push(0); } ls[i] = it.b; it.lane = i; } group.forEach((it) => { it.lanes = ls.length; }); group = []; };
   for (const it of out) { if (it.a >= end) { close(); end = -1; } group.push(it); end = Math.max(end, it.b); }
   close();
   return out;
 }
+// Locked (stays at its time; nothing else can be moved onto it) and attached (moves with the others): attributes for
+// js/dragtime.js, and a small sign before the title.
+const ties = (r) => `${r.lock ? 'data-lock="1"' : ''} ${r.grp ? `data-grp="${esc(r.grp)}"` : ''}`;
+const signs = (r) => (r.lock ? glyph('lock', 'g tbmk') : '') + (r.grp ? glyph('link', 'g tbmk') : '');
 function allDayOn(d) {
   const ev = eventsOn(d).filter((e) => !e.time && !(e.cont && e.end));
   const ts = tasksDue(d).filter((t) => !t.time);
@@ -78,19 +86,19 @@ function block(it, d, wide) {
   const when = (a, b) => `${D.time(`${p2(Math.floor(a / 60))}:${p2(a % 60)}`)}${b < 1440 ? ' – ' + D.time(`${p2(Math.floor(b / 60))}:${p2(b % 60)}`) : ''}`;
   if (it.kind === 'event') {
     const e = it.e;
-    return `<button class="tb ${it.b - it.a < 45 ? 'short' : ''} ${it.over ? 'over' : ''}" data-act="openEvent" data-id="${esc(e.id)}" data-day="${d}" ${e.occ ? `data-occ="${e.occ}"` : ''} data-b="${it.b}" ${e.time && !e.cont ? `data-move="event" data-a="${it.a}"` : `data-a="${it.a}"`} style="${pos};--c:${color(e.color)}">${wide ? `<span class="bubble" aria-hidden="true">${emojiOf({ ...e, k: 'event' })}</span>` : ''}<span class="tx"><b dir="auto">${esc(e.title)}</b><span>${esc(when(it.a, it.b))}${wide && e.loc ? ' · ' + esc(e.loc) : ''}</span></span></button>`;
+    return `<button class="tb ${it.b - it.a < 45 ? 'short' : ''} ${it.over ? 'over' : ''}" data-act="openEvent" data-id="${esc(e.id)}" data-day="${d}" ${e.occ ? `data-occ="${e.occ}"` : ''} data-b="${it.b}" ${e.time && !e.cont ? `data-move="event" data-a="${it.a}"` : `data-a="${it.a}"`} ${ties(e)} style="${pos};--c:${color(e.color)}">${wide ? `<span class="bubble" aria-hidden="true">${emojiOf({ ...e, k: 'event' })}</span>` : ''}<span class="tx"><b dir="auto">${signs(e)}${esc(e.title)}</b><span>${esc(when(it.a, it.b))}${wide && e.loc ? ' · ' + esc(e.loc) : ''}</span></span></button>`;
   }
   const t = it.t;
-  return `<button class="tb task ${t.done ? 'done' : ''} ${it.b - it.a < 45 ? 'short' : ''} ${it.over ? 'over' : ''}" data-act="editTask" data-id="${esc(t.id)}" data-move="task" data-a="${it.a}" data-b="${it.b}" style="${pos};--c:${color(t.color)}">${wide ? `<span class="bubble" aria-hidden="true">${emojiOf(t)}</span>` : ''}<span class="tx"><b dir="auto">${esc(t.title)}</b><span>${esc(when(it.a, it.b))}</span></span></button>`;
+  return `<button class="tb task ${t.done ? 'done' : ''} ${it.b - it.a < 45 ? 'short' : ''} ${it.over ? 'over' : ''}" data-act="editTask" data-id="${esc(t.id)}" data-move="task" data-a="${it.a}" data-b="${it.b}" ${ties(t)} style="${pos};--c:${color(t.color)}">${wide ? `<span class="bubble" aria-hidden="true">${emojiOf(t)}</span>` : ''}<span class="tx"><b dir="auto">${signs(t)}${esc(t.title)}</b><span>${esc(when(it.a, it.b))}</span></span></button>`;
 }
 // Where a time of your regular day starts and ends, in minutes (no "until": a quarter hour; past midnight: to midnight).
 const spanOf = (b) => { const a = mins(b.at); return [a, b.end ? (mins(b.end) > a ? mins(b.end) : 1440) : Math.min(1440, a + 15)]; };
 // Your regular day sits behind everything else, across the whole column; tap a time to change it, or hold and drag it.
+// Two of them at the same time sit side by side.
 function bands(d, wide) {
-  return R.on(d).map((b) => {
-    const [a, e] = spanOf(b);
-    const top = (a / 60) * 100, h = ((e - a) / 60) * 100;
-    return `<button class="tb rb ${b.open ? 'open' : ''} ${e - a < 45 ? 'short' : ''} ${e - a < 25 ? 'tiny' : ''}" data-act="editBlock" data-id="${esc(b.id)}" data-day="${d}" data-move="block" data-a="${a}" data-b="${e}" style="top:calc(${top.toFixed(3)} * var(--hh) / 100);height:calc(${h.toFixed(3)} * var(--hh) / 100 - 1px)" aria-label="${esc(b.title)}, ${esc(R.range(b))}. Regular day">${wide ? `<span class="bubble" aria-hidden="true">${emojiOf({ ...b, k: 'routine' })}</span>` : ''}<span class="tx"><b dir="auto">${esc(b.title)}</b>${wide ? `<span>${esc(R.range(b))}${b.open ? ' · open for tasks' : ''}</span>` : ''}</span></button>`;
+  return lanes(R.on(d).map((b) => { const [a, e] = spanOf(b); return { a, b: e, r: b }; })).map(({ a, b: e, r: b, lane, lanes: n }) => {
+    const top = (a / 60) * 100, h = ((e - a) / 60) * 100, side = n > 1 ? `;left:calc(${lane} * 100% / ${n});width:calc(100% / ${n} - 2px)` : '';
+    return `<button class="tb rb ${b.open ? 'open' : ''} ${e - a < 45 ? 'short' : ''} ${e - a < 25 ? 'tiny' : ''}" data-act="editBlock" data-id="${esc(b.id)}" data-day="${d}" data-move="block" data-a="${a}" data-b="${e}" ${ties(b)} style="top:calc(${top.toFixed(3)} * var(--hh) / 100);height:calc(${h.toFixed(3)} * var(--hh) / 100 - 1px)${side}" aria-label="${esc(b.title)}, ${esc(R.range(b))}. Regular day${b.lock ? '. Locked' : ''}">${wide ? `<span class="bubble" aria-hidden="true">${emojiOf({ ...b, k: 'routine' })}</span>` : ''}<span class="tx"><b dir="auto">${signs(b)}${esc(b.title)}</b>${wide ? `<span>${esc(R.range(b))}${b.open ? ' · open for tasks' : ''}</span>` : ''}</span></button>`;
   }).join('');
 }
 // On a single day, anything over a time of your regular day leaves that time's name showing at the left.
