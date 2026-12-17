@@ -1160,9 +1160,15 @@ a.ftile:active { transform: scale(.97); }
 /* On one day, things over a regular-day time sit to its right, so its name stays readable */
 .one .tb.over { --in: 36%; }
 /* Timeline, whole day: every hour fits the screen, so things show as one line each; a tap zooms in (2026-12-16) */
-.tl-page.compact .tb { padding: 0 8px; gap: 6px; align-items: center; border-radius: 7px; }
-.tl-page.compact .tb .tx > span { display: none; }
-.tl-page.compact .tb b { font-size: 12px; line-height: 1.15; -webkit-line-clamp: 1; }
-.tl-page.compact .tb .bubble { width: 18px; height: 18px; }
+/* Timeline blocks dress to fit their height (js/views/timeline.js sets data-fit as the hours grow and shrink):
+   0 = too thin for words, just the bar; 1 = one small line; 2 = a small icon and one line; none = everything. */
+.tl-page .tg-col .tb[data-fit] { padding: 0 8px; gap: 6px; align-items: center; border-radius: 7px; }
+.tl-page .tg-col .tb[data-fit] .tx > span { display: none; }
+.tl-page .tg-col .tb[data-fit] b { -webkit-line-clamp: 1; line-height: 1.15; }
+.tl-page .tg-col .tb[data-fit="0"] { padding: 0; border-radius: 3px; }
+.tl-page .tg-col .tb[data-fit="0"] .tx, .tl-page .tg-col .tb[data-fit="0"] .bubble, .tl-page .tg-col .tb[data-fit="1"] .bubble { display: none; }
+.tl-page .tg-col .tb[data-fit="1"] b { font-size: 11.5px; }
+.tl-page .tg-col .tb[data-fit="2"] b { font-size: 13.5px; }
+.tl-page .tg-col .tb[data-fit="2"] .bubble { width: 20px; height: 20px; }
 .tl-page.compact .tg-hours span { font-size: 10px; }
 .tl-out .i { width: 18px; height: 18px; }

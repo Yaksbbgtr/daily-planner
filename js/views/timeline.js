@@ -35,7 +35,9 @@ function parts(main) {
   const room = body.clientHeight - parseFloat(getComputedStyle(cols).paddingBottom) - col.offsetTop;
   return { page, body, grid, col, from, small: Math.max(22, room / (to - from)) };
 }
-const setH = (p, hh) => p.grid.style.setProperty('--hh', hh + 'px');
+// Each block shows what fits its height: just the bar, one small line, a small icon and a line, or everything.
+const fit = (col) => { for (const b of col.querySelectorAll('.tb')) { const h = b.offsetHeight; if (h < 15) b.dataset.fit = '0'; else if (h < 26) b.dataset.fit = '1'; else if (h < 44) b.dataset.fit = '2'; else delete b.dataset.fit; } };
+const setH = (p, hh) => { p.grid.style.setProperty('--hh', hh + 'px'); fit(p.col); };
 
 // Grow or shrink the hours, keeping minute m where it is on screen and easing it to `y` px from the top.
 function zoomTo(p, hh1, m, y1) {
@@ -66,7 +68,7 @@ function zoomOut(p) {
 export function after(main) {
   const p = parts(main);
   if (!p) return;
-  if (z.on) { p.body.scrollTop = z.y; } else { setH(p, p.small); p.body.scrollTop = p.col.offsetTop + p.from * p.small; }
+  if (z.on) { fit(p.col); p.body.scrollTop = z.y; } else { setH(p, p.small); p.body.scrollTop = p.col.offsetTop + p.from * p.small; }
   p.body.onscroll = () => { if (z.on) z.y = p.body.scrollTop; };
 }
 
