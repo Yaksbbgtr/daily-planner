@@ -1207,3 +1207,7 @@ a.ftile:active { transform: scale(.97); }
 @media (max-width: 480px) { .row2 { grid-template-columns: 1fr; } }
 /* More: plain tinted circles, without the ring the rest of the app does not use. */
 .moretile .bubble { box-shadow: none; }
+/* Jewish calendar chips (2026-12-20): fasts in the calendar's own soft blue like the other holy days, not the red
+   that means late; room between the name and its time, and a little more padding. */
+.chips .chip.fast { background: var(--holy-bg); color: var(--holy); box-shadow: none; }
+.chips:not(.folders) .chip { padding: 8px 18px; gap: 8px; }
