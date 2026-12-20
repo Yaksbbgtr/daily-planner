@@ -107,12 +107,12 @@ function readRoute() {
   return Object.hasOwn(VIEWS, r[0]) ? r : ['today'];
 }
 // The tab bar is built once, so the highlight can slide from tab to tab instead of jumping.
-// The bottom bar (liquid glass): the main places and Settings. Everything else is in the menu (☰, or swipe in from
-// the left edge).
-const TABS = [['today', '#/today', 'Today'], ['timeline', '#/timeline', 'Timeline'], ['tasks', '#/tasks', 'Tasks'], ['calendar', '#/calendar', 'Calendar'], ['notes', '#/notes', 'Notes'], ['settings', '#/settings', 'Settings']];
+// The bottom bar (liquid glass): the five main places (Apple: five tabs or fewer, tab-bars.md). Everything else,
+// Settings included, is in the menu (☰, or swipe in from the left edge).
+const TABS = [['today', '#/today', 'Today'], ['timeline', '#/timeline', 'Timeline'], ['tasks', '#/tasks', 'Tasks'], ['calendar', '#/calendar', 'Calendar'], ['notes', '#/notes', 'Notes']];
 const nav = $('#nav');
 nav.innerHTML = `<span class="pill" aria-hidden="true"></span>` + TABS.map(([v, href, n]) => `<a href="${href}" data-tab="${v}" draggable="false">${icon(v)}<span>${n}</span></a>`).join('');
-const tabOf = (r) => (r[0] === 'today' && r[1] !== 'zmanim' ? 'today' : ['timeline', 'tasks', 'calendar', 'notes', 'settings'].includes(r[0]) ? r[0] : null);
+const tabOf = (r) => (r[0] === 'today' && r[1] !== 'zmanim' ? 'today' : ['timeline', 'tasks', 'calendar', 'notes'].includes(r[0]) ? r[0] : null);
 const tabNow = () => tabOf(route);
 const pill = $('.pill', nav);
 function placePill(el, animate = true) {
@@ -863,6 +863,8 @@ document.addEventListener('toggle', (e) => {
   if (e.target.id.startsWith('f-')) store.local.set('folds', [...open].filter((x) => x.startsWith('f-')));
 }, true);
 document.addEventListener('keydown', (e) => {
+  // ⌘, opens Settings, as in every Mac app (settings.md), now that Settings is in the menu and not a tab.
+  if ((e.metaKey || e.ctrlKey) && e.key === ',' && !e.altKey) { e.preventDefault(); location.hash = '#/settings'; return; }
   if (e.metaKey || e.ctrlKey || e.altKey || $('#sheet').open) return;
   const t = e.target;
   if (t.matches?.('.cell') && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
