@@ -81,7 +81,7 @@ function tefillin(day, today) {
 function glance(day, today, P) {
   const z = J.zmanim(day);
   let sun = '';
-  if (!z) sun = `<a class="glancecard nudge" href="#/settings"><span class="big">${glyph('map-pin', 'g big')}</span><span>Set your location for zmanim and candle lighting</span></a>`;
+  if (!z) sun = `<a class="glancecard nudge" href="#/settings">${glyph('map-pin')}<span>Set your location for zmanim and candle lighting</span>${icon('right')}</a>`;
   else {
     const now = Date.now();
     const candles = J.day(day).items.find((x) => x.kind === 'candles' || x.kind === 'ends');
@@ -123,7 +123,8 @@ function nowNext(day, today, P) {
     }
   }
   const nx = x && !(x.at <= now && x.end && x.end > now) ? x : null;
-  let nextHtml = '<div class="nowrow empty"><span class="lbl">Next</span><span class="nt">Nothing in the next two weeks</span></div>';
+  // Nothing coming up: a quiet line, not a big empty card.
+  let nextHtml = '<p class="nowrow empty">Nothing coming up in the next two weeks</p>';
   if (nx) {
     const it = nx.e || nx.t, until = Math.round((nx.at - now) / 60000);
     const count = nx.d === today && until >= 0 ? (until < 60 ? `in ${Math.max(1, until)} min` : `in ${span(Math.round(until / 5) * 5)}`) : D.friendly(nx.d, today);
@@ -192,8 +193,8 @@ export function render(sub) {
   return `<div class="today"><header class="hero"><div class="daypick"><p class="eyebrow">${esc(hello)}</p><h1>${esc(D.weekday(day))} <span class="caret" aria-hidden="true">${icon('right')}</span></h1>
       <p class="sub">${esc(D.monthDay(day))} · <span lang="he" dir="rtl">${esc(heb.full)}</span>${heb.night ? ' · after sunset' : ''}</p>
       <input type="date" id="daypick" data-change="pickDate" value="${day}" aria-label="Pick a day"></div>
-      <div class="herobtns">${aiReady() ? '<button class="roundbtn spark" data-act="askClaude" aria-label="Ask Claude">✨</button>' : ''}<a class="roundbtn gear" href="#/settings" aria-label="Settings">${icon('settings')}</a></div></header>
-    <div class="daynav"><button class="roundbtn" data-act="dayStep" data-n="-1" aria-label="Day before">${icon('left')}</button>${day !== today ? `<button class="pillbtn" data-act="pickToday" data-day="${today}">Back to today</button>` : `<span class="hint">Tap the date to pick a day</span>`}<button class="roundbtn" data-act="dayStep" data-n="1" aria-label="Day after">${icon('right')}</button></div>
+      <div class="herobtns">${aiReady() ? '<button class="roundbtn spark" data-act="askClaude" aria-label="Ask Claude">✨</button>' : ''}</div></header>
+    <div class="daynav"><button class="roundbtn" data-act="dayStep" data-n="-1" aria-label="Day before">${icon('left')}</button>${day !== today ? `<button class="pillbtn" data-act="pickToday" data-day="${today}">Back to today</button>` : '<span></span>'}<button class="roundbtn" data-act="dayStep" data-n="1" aria-label="Day after">${icon('right')}</button></div>
     ${items.length || parsha ? `<div class="chips">${jewishChips(items)}${parsha ? `<span class="chip parsha">${esc(parsha)}</span>` : ''}</div>` : ''}
     ${glance(day, today, P)}
     ${staleNote()}
