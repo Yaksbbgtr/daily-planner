@@ -1,7 +1,7 @@
 // Drag things to a new time on the hour grids (Today > Timeline, and the calendar's Week and Day). A time of your
 // regular day, or one date of a repeating event, moves on that day only.
 // Touch: hold for a moment, then drag; a quick swipe still scrolls. Mouse: just drag. Snaps to 5 minutes and stays on
-// its day. A tap still opens the item, as before.
+// its day. A tap still opens the item, as before. Dragged near the top or bottom, the hours scroll along.
 // Pinch an item (a second finger while one is on it, then apart or together) to make it longer or shorter. Things
 // attached to each other move together. A locked thing stays where it is, and nothing can be moved or stretched onto
 // its time. Hold and let go without moving (or right-click) and 'dragtime:hold' asks js/timeactions.js for its menu.
@@ -11,6 +11,7 @@ import { toast } from './ui.js';
 import * as R from './regular.js';
 
 const SNAP = 5, HOLD = 350;
+const EDGE = 90, FAST = 900; // the hours scroll with a drag this close to their top or bottom (px), up to this fast (px a second)
 const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const toM = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 const long = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}`);
@@ -37,11 +38,30 @@ function begin() {
   for (const el of g.crew) el.classList.add('moving');
   navigator.vibrate?.(10);
   if (g.el.dataset.lock) show('Locked here', null);
+  else autoScroll(g, performance.now());
+}
+// Runs every frame of a drag: the closer to the edge, the faster. Only once pulled that way from where it was picked
+// up, so holding something that already sits near an edge doesn't run off with it.
+function autoScroll(x, last) {
+  requestAnimationFrame((t) => {
+    if (g !== x || x.wasPinch) return;
+    const y = x.pts.get(x.id), r = x.body.getBoundingClientRect();
+    const bar = document.getElementById('nav')?.getBoundingClientRect(); // the hours run on under the bottom bar
+    const top = Math.max(0, r.top), bottom = Math.min(r.bottom, bar?.height ? bar.top : innerHeight);
+    const up = Math.min(top + EDGE, x.y - 10) - y, down = y - Math.max(bottom - EDGE, x.y + 10);
+    const pull = up > 0 ? -up : Math.max(0, down);
+    if (pull) {
+      const px = Math.min(1, Math.abs(pull) / EDGE) * FAST * Math.min(50, t - last) / 1000;
+      x.body.scrollTop += Math.sign(pull) * Math.max(1, Math.round(px));
+      moveTo(y);
+    }
+    autoScroll(x, t);
+  });
 }
 function moveTo(y) {
   if (g.el.dataset.lock) return; // a locked thing stays put
   const as = g.crew.map((el) => +el.dataset.a);
-  const dm = Math.round((((y - g.y) / g.hh) * 60) / SNAP) * SNAP;
+  const dm = Math.round((((y - g.y + g.body.scrollTop - g.from) / g.hh) * 60) / SNAP) * SNAP;
   g.dm = Math.max(-Math.min(...as), Math.min(1440 - SNAP - Math.max(...as), dm));
   for (const el of g.crew) el.style.transform = `translateY(${(g.dm / 60) * g.hh}px)`;
   const col = g.el.closest('.tg-col');
@@ -70,9 +90,14 @@ function end(apply) {
   }
   document.dispatchEvent(new CustomEvent('dragtime:end'));
 }
+// A press on el; from = where its hours were scrolled to.
+function press(el, e, touch) {
+  const body = el.closest('.tg-body');
+  return { el, body, from: body.scrollTop, id: e.pointerId, y: e.clientY, x: e.clientX, a: +el.dataset.a, dm: 0, hh: hhOf(el), on: false, touch, pts: new Map([[e.pointerId, e.clientY]]) };
+}
 // Start dragging el right away, for a press that began somewhere else (the Timeline's list hands its item over).
 export function startDrag(el, e) {
-  g = { el, id: e.pointerId, y: e.clientY, x: e.clientX, a: +el.dataset.a, dm: 0, hh: hhOf(el), on: false, touch: true, pts: new Map([[e.pointerId, e.clientY]]) };
+  g = press(el, e, true);
   begin();
 }
 
@@ -132,7 +157,7 @@ document.addEventListener('pointerdown', (e) => {
   }
   const el = e.target.closest?.('.tg-col .tb[data-move]');
   if (!el || e.button > 0) return;
-  g = { el, id: e.pointerId, y: e.clientY, x: e.clientX, a: +el.dataset.a, dm: 0, hh: hhOf(el), on: false, touch: e.pointerType !== 'mouse', pts: new Map([[e.pointerId, e.clientY]]) };
+  g = press(el, e, e.pointerType !== 'mouse');
   if (g.touch) g.timer = setTimeout(() => g && begin(), HOLD);
 });
 document.addEventListener('pointermove', (e) => {
